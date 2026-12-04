@@ -360,7 +360,8 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
   }
   if (!isWide) return <Box flexDirection="column" rowGap="sm" width="100%">{top}{alert}{Tabs('row')}{v.folds.has('settings') && drawSettings(ui, Svg, v, act)}{page}</Box>
 
-  const isList = v.tab === 'todo' || v.tab === 'done'
+  // The details beside the list only where there is a list: an empty page, or the record, has the whole width to itself.
+  const isList = !v.folds.has('audit') && (v.tab === 'todo' ? g.yours.length + g.working.length > 0 : v.tab === 'done' && g.over.length > 0)
   const shown = isList ? v.incidents.find(i => i.id === v.opened) : undefined
   const beside = shown
     ? <Box flexDirection="column" rowGap="sm" width="100%">{Actions(shown)}<Text size="title" weight="bold">{titleOf(shown)}</Text><Box {...INSET} paddingX="md" paddingY="sm" width="100%">{Details(shown)}</Box></Box>
@@ -377,8 +378,14 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
           <Box columnGap="xs">{Pause()}{Gear()}</Box>
         </Box>
       )}
-      <Box flexDirection="column" rowGap="sm" flexGrow={isList ? 2 : 1} width={0} minWidth={0}>{!isRoomy && top}{alert}{!isRoomy && Tabs('row')}{v.folds.has('settings') && drawSettings(ui, Svg, v, act)}{page}</Box>
-      {isList && <Box flexDirection="column" flexGrow={3} width={0} minWidth={0}>{beside}</Box>}
+      {/* The settings over the list and the details both, not squeezed into the list's column. */}
+      <Box flexDirection="column" rowGap="sm" flexGrow={1} width={0} minWidth={0}>
+        {!isRoomy && top}{alert}{!isRoomy && Tabs('row')}{v.folds.has('settings') && drawSettings(ui, Svg, v, act)}
+        <Box columnGap="lg" alignItems="flex-start" width="100%">
+          <Box flexDirection="column" rowGap="sm" flexGrow={isList ? 2 : 1} width={0} minWidth={0}>{page}</Box>
+          {isList && <Box flexDirection="column" flexGrow={3} width={0} minWidth={0}>{beside}</Box>}
+        </Box>
+      </Box>
     </Box>
   )
 }

@@ -24,7 +24,7 @@ const SENSITIVE: readonly [RegExp, string][] = [
 export function whySmall(i: Incident): string[] {
   const code = i.changes.filter(c => !c.isTest)
   const lines = code.reduce((n, c) => n + c.added + c.removed, 0)
-  return [`只改了 ${code.length} 个文件 ${lines} 行`, '没碰登录、支付、数据库、依赖和配置', '新测试修复前失败、修复后通过', '第二个 Claude 审查没意见', 'CI 通过']
+  return [`只改了 ${code.length} 个文件 ${lines} 行`, '没碰敏感代码', '测试证明修好了', '审查通过', 'CI 通过']
 }
 
 // How sure the checks make it, in a word: all of them held and it is tiny, all held, or something did not.

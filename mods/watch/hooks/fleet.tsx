@@ -332,12 +332,14 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     const was = (trend: readonly number[]) => (isNew ? trend.at(-2) ?? 0 : null)
     return (
       <Box flexDirection="column" width="100%" {...SURFACE} paddingX="md" paddingY="sm" rowGap="sm">
-        <Box columnGap="sm" alignItems="center" width="100%">
+        <Box columnGap="md" alignItems="center" width="100%">
           {Svg ? <Svg source={dottedSvg('server', 34, !m.isUp, color, v.now)} width={34 + ROOM} height={34 + ROOM} alt={worry ? worry.says : m.state} /> : <Text color={key}>●</Text>}
           <Box flexDirection="column" flexGrow={1} width={0} minWidth={0}>
             <Box columnGap="xs" alignItems="center"><Button key={`machine-${m.host}`} plain onPress={() => act.unfoldMachine(m.host)}><Text weight="semibold">{m.host}</Text></Button>{IconButton(`machine-${m.host}-icon`, open ? 'down' : 'right', open ? '收起' : '展开', () => act.unfoldMachine(m.host))}</Box>
-            <Box paddingLeft={Svg ? 0.75 : 0}>{worry && Svg ? Chip(worry.says, ICON_COLOR.no) : <Text size="footnote" dimColor={!worry} color={worry ? 'error' : undefined}>{worry?.says ?? v.notes.get(m.host) ?? (s ? `${on.length} 个运行中` : m.isUp ? '读取中' : m.state)}</Text>}</Box>
+            <Box paddingLeft={Svg ? 0.75 : 0}>{worry && Svg ? Chip(worry.says, ICON_COLOR.no) : <Text size="footnote" dimColor={!worry} color={worry ? 'error' : undefined}>{worry?.says ?? v.notes.get(m.host) ?? (s ? (s.containers.length === 0 ? '没有容器，只看整机' : `${on.length} 个运行中`) : m.isUp ? '读取中' : m.state)}</Text>}</Box>
           </Box>
+          {/* The dials and the buttons keep together, apart from the name. */}
+          <Box columnGap="sm" alignItems="center" flexShrink={0}>
           {!open && s && (Svg
             ? ([['cpu', s.cpu ?? 0, was(s.cpuTrend), `CPU ${percent(s.cpu)}，${s.cores} 核`], ['memory', s.memory, was(s.memoryTrend), `内存 ${percent(s.memory)}，${s.memoryText}`], ['disk', s.disk, null, [`磁盘 ${percent(s.disk)}，${s.diskText}`, m.forecast?.state === 'filling' ? sayForecast(m.forecast, v.now) : ''].filter(Boolean).join('，')]] as const).map(([line, now, before, says]) => (
               <Box hover={{ scope: `dial-${line}-${m.host}` }}>
@@ -349,6 +351,7 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
           {advice && <Button key={`advice-${m.host}`} label="看建议" onPress={() => act.open(advice.id)} />}
           {m.isLost && v.isLeader && IconButton(`reconnect-${m.host}`, 'refresh', `重新连接 ${m.host}`, () => act.reconnect(m.host))}
           {IconButton(`disconnect-${m.host}`, 'pause', `先不看 ${m.host}`, () => act.disconnect(m.host))}
+          </Box>
         </Box>
         {open && m.isUp && !s && Busy()}
         {open && s && Vitals(m, s, isNew)}
@@ -364,6 +367,25 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
   }
 
   // --- the page ---
+
+  // Where there is room, folded servers two to a row; an opened one has the whole width.
+  const grid = (all: Machine[]) => {
+    if (columns < 100) return all.map(Card)
+    const rows: RenderElement[] = []
+    let pair: Machine[] = []
+    const flush = () => {
+      if (pair.length > 0) rows.push(<Box columnGap="md" width="100%" alignItems="flex-start">{pair.map(m => <Box flexGrow={1} width={0} minWidth={0}>{Card(m)}</Box>)}{pair.length === 1 && <Box flexGrow={1} width={0} />}</Box>)
+      pair = []
+    }
+    for (const m of all) {
+      if (isOpen(m)) {
+        flush()
+        rows.push(Card(m))
+      } else if (pair.push(m) === 2) flush()
+    }
+    flush()
+    return rows
+  }
 
   const Squares = () => {
     const projects = [...new Set(machines.flatMap(m => m.boxes.map(b => b.project)))].sort()
@@ -392,7 +414,7 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
   })
 
   return [
-    ...(machines.length > FEW ? Squares() : [...worried.map(w => w.machine), ...machines.filter(m => !worryOf(m))].map(Card)),
+    ...(machines.length > FEW ? Squares() : grid([...worried.map(w => w.machine), ...machines.filter(m => !worryOf(m))])),
     v.known.length > 0 && Heading(isFirst ? '选一台服务器' : '其他服务器'),
     ...Known(),
     v.known.length > 0 && isFirst && <Text dimColor size="footnote">用你现有的 SSH 密钥，只看不改。以后自动连接。</Text>,

@@ -34,9 +34,9 @@ export function drawSettings(ui: Ui, Svg: Svg | undefined, v: View, act: Act): R
       {Row('修复和“问 Claude”用的模型', '', <Select key="set-model" value={v.model} options={MODELS.map(([value, label]) => ({ value, label }))} onSelect={m => { void act.set({ model: m }) }} />)}
       {projects.length > 0 && <Text dimColor size="caption" weight="semibold">小问题自动合并</Text>}
       {projects.map(p => Row(nameOf(p), v.autoMerge.includes(p) ? trustOf(p, v.incidents, v, v.now).says : p, Switch(`set-auto-${p}`, v.autoMerge.includes(p), `${nameOf(p)} 自动合并`, () => act.auto(p))))}
-      {Row('操作记录', '合并、重启、发给 Claude 的内容，谁做的都记着', <Button key="fold-audit" label="看看操作记录" plain onPress={() => act.fold('audit')}><Text color="suggestion">看看</Text></Button>)}
+      {Row('操作记录', '合并、重启、发给 Claude 的内容都有记录', <Button key="fold-audit" label="看看操作记录" plain onPress={() => act.fold('audit')}><Text color="suggestion">看看</Text></Button>)}
       {Row('Scout 介绍', '第一次打开时的那页', <Button key="fold-welcome" label="看看介绍" plain onPress={() => act.fold('welcome')}><Text color="suggestion">看看</Text></Button>)}
-      {Row(v.isPaused ? '已暂停全部监听' : '暂停全部监听', '暂停期间不读日志、不开始新修复，恢复后接着读', Switch('set-pause', !v.isPaused, '监听', act.pause))}
+      {Row('监听全部服务器', v.isPaused ? '已暂停：不读日志、不开始新修复，打开后接着读' : '关掉就暂停：不读日志、不开始新修复', Switch('set-pause', !v.isPaused, '监听', act.pause))}
     </Box>
   )
 }
