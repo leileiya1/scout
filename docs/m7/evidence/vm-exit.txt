@@ -1,0 +1,3 @@
+scripts/verify-m2-linux.sh exit=0
+scripts/verify-m3-linux.sh exit=0
+scripts/verify-m4-linux.sh exit=0

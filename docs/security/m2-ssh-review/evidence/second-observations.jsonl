@@ -1,0 +1,59 @@
+{"id": "server.allowusers", "observed": ["aiops_ro"], "status": "PASS"}
+{"id": "server.forcecommand", "observed": ["/usr/local/libexec/aiops-gateway-m2"], "status": "PASS"}
+{"id": "server.listenaddress", "observed": ["127.0.0.1:22022"], "status": "PASS"}
+{"id": "server.permitrootlogin", "observed": ["no"], "status": "PASS"}
+{"id": "server.permittunnel", "observed": ["no"], "status": "PASS"}
+{"id": "server.authenticationmethods", "observed": ["publickey"], "status": "PASS"}
+{"id": "server.passwordauthentication", "observed": ["no"], "status": "PASS"}
+{"id": "server.kbdinteractiveauthentication", "observed": ["no"], "status": "PASS"}
+{"id": "server.hostbasedauthentication", "observed": ["no"], "status": "PASS"}
+{"id": "server.strictmodes", "observed": ["yes"], "status": "PASS"}
+{"id": "server.authorizedkeysfile", "observed": ["/etc/aiops-m2/authorized_keys"], "status": "PASS"}
+{"id": "server.permituserrc", "observed": ["no"], "status": "PASS"}
+{"id": "server.permituserenvironment", "observed": ["no"], "status": "PASS"}
+{"id": "server.disableforwarding", "observed": ["yes"], "status": "PASS"}
+{"id": "server.permittty", "observed": ["no"], "status": "PASS"}
+{"id": "server.allowtcpforwarding", "observed": ["no"], "status": "PASS"}
+{"id": "server.allowstreamlocalforwarding", "observed": ["no"], "status": "PASS"}
+{"id": "server.allowagentforwarding", "observed": ["no"], "status": "PASS"}
+{"id": "server.x11forwarding", "observed": ["no"], "status": "PASS"}
+{"id": "server.maxsessions", "observed": ["1"], "status": "PASS"}
+{"id": "server.no-acceptenv-or-subsystem", "observed": {"acceptenv": 0, "subsystem": 0}, "status": "PASS"}
+{"id": "client.hostname", "observed": ["127.0.0.1"], "status": "PASS"}
+{"id": "client.port", "observed": ["22022"], "status": "PASS"}
+{"id": "client.user", "observed": ["aiops_ro"], "status": "PASS"}
+{"id": "client.stricthostkeychecking", "observed": ["true"], "status": "PASS"}
+{"id": "client.identityfile", "observed": ["/run/aiops-m2/client"], "status": "PASS"}
+{"id": "client.identitiesonly", "observed": ["yes"], "status": "PASS"}
+{"id": "client.identityagent", "observed": ["none"], "status": "PASS"}
+{"id": "client.userknownhostsfile", "observed": ["/run/aiops-m2/known"], "status": "PASS"}
+{"id": "client.globalknownhostsfile", "observed": ["/dev/null"], "status": "PASS"}
+{"id": "client.clearallforwardings", "observed": ["yes"], "status": "PASS"}
+{"id": "client.forwardagent", "observed": ["no"], "status": "PASS"}
+{"id": "client.forwardx11", "observed": ["no"], "status": "PASS"}
+{"id": "client.requesttty", "observed": ["false"], "status": "PASS"}
+{"id": "client.controlmaster", "observed": ["false"], "status": "PASS"}
+{"id": "client.batchmode", "observed": ["yes"], "status": "PASS"}
+{"id": "client.updatehostkeys", "observed": ["false"], "status": "PASS"}
+{"id": "client.no-proxy-or-control-path", "observed": "effective options; no raw config emitted", "status": "PASS"}
+{"id": "file./run/aiops-m2", "observed": {"gid": 0, "mode": "0o700", "uid": 0}, "status": "PASS"}
+{"id": "file./run/aiops-m2/host", "observed": {"gid": 0, "mode": "0o600", "uid": 0}, "status": "PASS"}
+{"id": "file./run/aiops-m2/client", "observed": {"gid": 0, "mode": "0o600", "uid": 0}, "status": "PASS"}
+{"id": "file./run/aiops-m2/known", "observed": {"gid": 0, "mode": "0o600", "uid": 0}, "status": "PASS"}
+{"id": "file./etc/aiops-m2/authorized_keys", "observed": {"gid": 0, "mode": "0o444", "uid": 0}, "status": "PASS"}
+{"id": "file./etc/aiops-m2/sshd_config", "observed": {"gid": 0, "mode": "0o444", "uid": 0}, "status": "PASS"}
+{"id": "file./etc/aiops-m2/slot", "observed": {"gid": 0, "mode": "0o444", "uid": 0}, "status": "PASS"}
+{"id": "file./usr/local/libexec/aiops-gateway-m2", "observed": {"gid": 0, "mode": "0o555", "uid": 0}, "status": "PASS"}
+{"id": "account.authoritative-sudo-denial", "observed": {"exit": 0, "explicit_policy_denial": false}, "status": "FAIL"}
+{"id": "runtime.all-threads-nnp", "observed": [{"0": 3, "1": 1}, {"0": 3, "1": 1}, {"0": 3, "1": 1}], "status": "FAIL"}
+{"id": "runtime.thread-creds", "observed": {"tasks_checked": 4}, "status": "PASS"}
+{"id": "runtime.Max cpu time", "observed": ["2", "2"], "status": "PASS"}
+{"id": "runtime.Max open files", "observed": ["32", "32"], "status": "PASS"}
+{"id": "runtime.Max core file size", "observed": ["0", "0"], "status": "PASS"}
+{"id": "runtime.Max file size", "observed": ["0", "0"], "status": "PASS"}
+{"id": "unit.pids.max", "observed": "64", "status": "PASS"}
+{"id": "unit.memory.max", "observed": "201326592", "status": "PASS"}
+{"id": "runtime.normal-completion", "observed": {"exit": 0, "stderr_bytes": 0, "stdout_bytes": 151}, "status": "PASS"}
+{"id": "revocation.new-connection", "observed": {"exit": 255, "stdout_bytes": 0}, "status": "PASS"}
+{"id": "revocation.restored-control", "observed": {"exit": 0}, "status": "PASS"}
+{"checks": 58, "passes": 56, "failures": 2, "vm_cleanup": true}

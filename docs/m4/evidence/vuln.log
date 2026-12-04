@@ -1,0 +1,8 @@
+go: downloading golang.org/x/vuln v1.8.0
+go: downloading golang.org/x/telemetry v0.0.0-20260908163034-4bcc4b2ee518
+go: downloading golang.org/x/mod v0.41.0
+go: downloading golang.org/x/tools v0.50.0
+go: downloading golang.org/x/sync v0.23.0
+2026-12-02T06:17:06.966889+00:00 archive sha256 a71565a40a0bd2bf5b1b46bcc333df3c4645ea7543c559d87350889c35702674 DB metadata {"modified":"2026-11-24T15:56:00Z"}
+No vulnerabilities found.
+govulncheck exit 0

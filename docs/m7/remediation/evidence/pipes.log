@@ -1,0 +1,6 @@
+PASS exact cap OS producer reaped
+PASS multiple chunks one byte over OS producer reaped
+PASS stderr first byte OS producer reaped
+PASS timeout without output OS producer reaped
+PASS cancel active producer OS producer reaped
+PASS bad exit OS producer reaped

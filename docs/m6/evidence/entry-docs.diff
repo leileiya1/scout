@@ -1,0 +1,62 @@
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,4 +1,7 @@
+ # 变更记录
++
++## 2026-12-03 · M6 隔离诊断工作台
++新增原生九页 Pane、CLI、可取消的合成诊断、关联正反证据的报告和本次会话历史。P2 只能审阅、拒绝或到期，不开放真实数据或生产操作。[验收](docs/m6/README.md)。
+ 
+ ## 2026-12-02 · M5 本地源码关联
+ 按 Project/Target/Service 绑定提交、产物 SHA-256 和审核行号；版本不符只输出警告。分开验收真实合成 Git 读取与原生 Mod 测试夹具。[验收与限制](docs/m5/README.md)。
+--- a/README.md
++++ b/README.md
+@@ -1,7 +1,8 @@
+ # AI Ops Mod
+ 
+-面向本地 Claude Code 的只读运维诊断 Mod。本仓库当前**已有 M0 宿主核验、M1 离线核心、M2 一次性 SSH Gateway 、M3 隔离 Linux 采集器、M4 被动 Runtime Adapter 和 M5 本地源码定位**；面向实际服务器的诊断入口未开放。不要将探针安装到日常或生产环境。
++面向本地 Claude Code 的只读运维诊断 Mod。本仓库当前**已有 M0 宿主核验、M1 离线核心、M2 一次性 SSH Gateway 、M3 隔离 Linux 采集器、M4 被动 Runtime Adapter 、M5 本地源码定位和 M6 隔离诊断工作台**；面向实际服务器的诊断入口未开放。不要将探针安装到日常或生产环境。
+ 
++- [M6 工作流、原生面板和本地加载说明](docs/m6/README.md) · [本地实验包](docs/m6/aiops-m6-local.zip)
+ - [M5 源码关联：项目绑定、版本一致性、适用边界与复现](docs/m5/README.md) · [源码定位核心](core/m5/)
+ - [M4 五种 Runtime Adapter：指标、实测与限制](docs/m4/README.md) · [能力声明](core/m4/catalog.ts)
+ - [M3 通用 Linux 指标、受限日志和实测](docs/m3/README.md) · [采集器](gateway/m3/) · [TS 能力与证据校验](core/m3/wire.ts)
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -1,4 +1,6 @@
+ # 架构与差异评估 · M0
++
++**M6 更新**：原生 Pane 和 CLI 共用一个按模块隔离的状态机；两次定时采样先经过冻结的 M1 Registry，仅接收合成整数证据。P2 卡片是绑定参数的待审请求，不是授权；Kill Switch 与取消撤销尚未执行的定时任务。报告、历史和最近安全事件只存内存。[ADR-017](adr/017-workbench.md)。
+ 
+ **M5 更新**：受信注册表把服务、项目根、构建和行号绑定起来。部署证据、Git HEAD、提交树的 blob 必须各自匹配。源码引用固定到 commit，不读工作树或正文。原生 Mod 只展示预核合成引用；没有凭字符串路径读取项目的权限。[ADR-016](adr/016-source-locator.md)。
+ 
+--- a/docs/adr/README.md
++++ b/docs/adr/README.md
+@@ -4,6 +4,7 @@
+ 
+ | 编号 | 决策 | 当前状态 |
+ |---|---|---|
++| [017](017-workbench.md) | M6 原生工作台、审批与取消边界 | 2.1.335 本地隔离，非生产执行器 |
+ | [016](016-source-locator.md) | M5 项目根、构建证据与提交树定位 | 仅本地合成仓库；无线上证明或任意源码读取 |
+ | [007](007-runtime-adapters.md) | 内置 Runtime Adapter、安全审核与来源边界 | 隔离被动指标；未作发布签核 |
+ | [015](015-linux-collector.md) | M3 只读 Linux 采集及日志授权 | 一次性 Linux ARM64 VM，本地调用，SSH 不扩大 |
+--- a/docs/security/test-plan.md
++++ b/docs/security/test-plan.md
+@@ -1,6 +1,6 @@
+ # 测试规范与发布门槛
+ 
+-基线 §§4、5、6、18–20 是验收准绳。本页是测试合同，不是安全认证。**M0 与 [M1 离线子集](../m1/README.md) 已执行；M2 的 SSH 隔离实验见[逐项验收与缺口](../m2/README.md)；M3 的 L01 子集已在[隔离 VM 验证](../m3/README.md)；M4 的 [AD01 隔离验收](../m4/README.md)已执行，实机与夹具分别列示；M5 的 [SRC01 本地合成验收](../m5/README.md)已执行；M6–M7 未执行。** P01–P04、D01、A01 的内存夹具结果与尚未验证的宿主/持久化/协议边界以 M1 报告为准。 不以 mock 证明 OS 权限、真实 Pane、SSH 或线上行为。
++基线 §§4、5、6、18–20 是验收准绳。本页是测试合同，不是安全认证。**M0 与 [M1 离线子集](../m1/README.md) 已执行；M2 的 SSH 隔离实验见[逐项验收与缺口](../m2/README.md)；M3 的 L01 子集已在[隔离 VM 验证](../m3/README.md)；M4 的 [AD01 隔离验收](../m4/README.md)已执行，实机与夹具分别列示；M5 的 [SRC01 本地合成验收](../m5/README.md)已执行；M6 已执行 [UI01 隔离验收](../m6/README.md)，M7 未执行。** P01–P04、D01、A01 的内存夹具结果与尚未验证的宿主/持久化/协议边界以 M1 报告为准。 不以 mock 证明 OS 权限、真实 Pane、SSH 或线上行为。
+ 
+ ## 环境与证据
+ 
+@@ -45,6 +45,10 @@
+ 
+ 两个独立 Git 仓库可有同名服务；断言 Project/Target/Service 不可串用，未授权或部署 Build ID/commit 不匹配时读取次数为零。真实修改部署副本后重新计算 SHA-256；更换本地 HEAD、错误 blob、读取或审计失败时无源码位置。对目录替换、符号/硬链接、FIFO、对象膨胀和未支持仓库逐项拒绝；替换工作树不影响提交限定引用，工作树和源码 blob 不得被打开。原生 Mod 测试与 OS 文件测试分别报告。参见 [运行记录](../m5/evidence/verified.log)。
+ 
++### UI01 的可执行判据
++
++两次合成采样按窗口各派发一次，正反证据与同一次报告绑定。异常输出、变参审查卡、旧回调、非当前任务取消及非 composer 命令不增加权限；取消真实宿主计时器，Kill 后新任务拒绝。分开检查宽屏 PTY 的真实 dock、原生 test kit 的交互和窄屏/无表面回退；并以独立插件打开同名 Pane，不把测试句柄当作可信用户。详见 [M6 原始日志](../m6/evidence/final.log)。
++
+ ## 发布判定与事件演练
+ 
+ M1 权限审查的回归细则（[整改证据](../m1/remediation/README.md)）：

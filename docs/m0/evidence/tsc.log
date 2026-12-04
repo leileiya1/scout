@@ -1,0 +1,2 @@
+$ bun <local TypeScript 5.9.3>/bin/tsc -p mod --noEmit
+rc=0

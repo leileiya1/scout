@@ -1,0 +1,10 @@
+$ GOOS=linux GOARCH=arm64 CGO_ENABLED=0 GOPROXY=off go list (selected production files and direct imports)
+files=[main_linux.go protocol.go] imports=[bytes encoding/json io os regexp strconv syscall time unicode/utf8]
+docs/m2/aiops-gateway-linux-arm64: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, stripped
+M2 TS imports:
+core/m2/ssh.ts:import {request} from './wire'
+Frozen operator and protocol rules:
+392:-   Medium：局部敏感信息泄露、资源消耗、审计不完整。
+645:-   一次 SSH 连接对应一个请求。
+655:-   所有请求有截止时间。
+769:-   单个 SSH 会话只接受一个请求。

@@ -1,0 +1,8 @@
+PASS command cancel overdue 30000 stale wake, duplicate stop, no late report
+PASS command cancel overdue 180000 stale wake, duplicate stop, no late report
+PASS command kill overdue 30000 stale wake, duplicate stop, no late report
+PASS command kill overdue 180000 stale wake, duplicate stop, no late report
+PASS pane cancel overdue 30000 stale wake, duplicate stop, no late report
+PASS pane cancel overdue 180000 stale wake, duplicate stop, no late report
+PASS pane kill overdue 30000 stale wake, duplicate stop, no late report
+PASS pane kill overdue 180000 stale wake, duplicate stop, no late report

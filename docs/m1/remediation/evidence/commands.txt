@@ -1,0 +1,17 @@
+范围：在仓库根目录执行。输入均为仓内固定的合成配置、请求、时钟和数据；各运行没有真实 Target。记录下列验收步骤，不把文件编辑步骤算作测试。
+整改前：
+  shasum -a 256 -c docs/m1/files.sha256                          exit 0 -> pre-m1-hashes.txt
+  shasum -a 256 -c docs/security/m1-permission-review/files.sha256  exit 0 -> pre-review-hashes.txt
+  ./scripts/verify-m1.sh                                          exit 0 -> before-suite.log
+  ./docs/security/m1-permission-review/check.sh                   exit 1 -> before-review.jsonl (REVIEW_OPEN)
+中间回归：
+  first-suite.log 和 first-review.jsonl 为整改过程中的运行；不作最终验收依据。
+整改后（实际退出码见 exit-status.txt）：
+  ./scripts/verify-m1.sh                                          stdout+stderr -> after-suite.log
+  ./scripts/verify-m0.sh test                                     stdout+stderr -> m0.log
+  ./docs/security/m1-permission-review/check.sh                   stdout -> after-review.jsonl, stderr -> after-review.stderr
+  shasum -a 256 -c docs/security/m1-permission-review/files.sha256  stdout+stderr -> independent-hashes.log
+  python3 docs/m1/remediation/verify-recovery.py                  stdout+stderr -> recovery.log
+复核：
+  shasum -a 256 -c docs/m1/remediation/files.sha256
+M1 核心测试、宿主停止测试分进程运行。版本及用例名在各日志中；coverage 是主套件的 Bun 函数/行统计，不将它当作安全分支覆盖率或发布批准。

@@ -1,0 +1,204 @@
+claude plugin marketplace add /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp93ewoeco/catalog cwd a exit 0
+Adding marketplace…✔ Successfully added marketplace: remediation-local (declared in user settings)
+ 
+claude plugin install aiops-m6@remediation-local --scope user cwd a exit 0
+Installing plugin "aiops-m6@remediation-local"...✔ Successfully installed plugin: aiops-m6@remediation-local (scope: user)
+ 
+claude plugin list --json cwd b exit 0
+[
+  {
+    "id": "aiops-m6@remediation-local",
+    "version": "0.6.0",
+    "scope": "user",
+    "enabled": true,
+    "installPath": "/var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp93ewoeco/config/plugins/cache/remediation-local/aiops-m6/0.6.0",
+    "readFromFolder": "/var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp93ewoeco/catalog/plugins/aiops-m6",
+    "folderVersion": "0.6.0",
+    "installedAt": "2026-12-03T08:41:45.622Z",
+    "lastUpdated": "2026-12-03T08:41:45.622Z",
+    "projectEnabled": false
+  },
+  {
+    "id": "cc-plugin-agents-md@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "AGENTS.md",
+    "summary": "AGENTS.md as project instructions",
+    "category": "model-input",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-plugin-authoring@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Plugin authoring",
+    "summary": "How to write and debug plugins",
+    "category": "skills-and-agents",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-privacy@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "Privacy",
+    "summary": "Blocks your email as a client ID",
+    "category": "security",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-verbs@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Spinner verbs",
+    "summary": "The words beside the spinner",
+    "category": "interface",
+    "defaultEnabled": true
+  }
+]
+ 
+claude plugin list --json cwd b exit 0
+[
+  {
+    "id": "aiops-m6@remediation-local",
+    "version": "0.6.0",
+    "scope": "user",
+    "enabled": true,
+    "installPath": "/var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp93ewoeco/config/plugins/cache/remediation-local/aiops-m6/0.6.0",
+    "readFromFolder": "/var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp93ewoeco/catalog/plugins/aiops-m6",
+    "folderVersion": "0.6.0",
+    "installedAt": "2026-12-03T08:41:45.622Z",
+    "lastUpdated": "2026-12-03T08:41:45.622Z",
+    "projectEnabled": false
+  },
+  {
+    "id": "cc-plugin-agents-md@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "AGENTS.md",
+    "summary": "AGENTS.md as project instructions",
+    "category": "model-input",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-plugin-authoring@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Plugin authoring",
+    "summary": "How to write and debug plugins",
+    "category": "skills-and-agents",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-privacy@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "Privacy",
+    "summary": "Blocks your email as a client ID",
+    "category": "security",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-verbs@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Spinner verbs",
+    "summary": "The words beside the spinner",
+    "category": "interface",
+    "defaultEnabled": true
+  }
+]
+ 
+PASS damaged upgrade rejected before install; existing version still enabled
+claude plugin validate /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp93ewoeco/catalog/plugins/aiops-m6 --strict cwd a exit 0
+Validating plugin manifest: /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp93ewoeco/catalog/plugins/aiops-m6/.claude-plugin/plugin.json
+
+Validating hooks: /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp93ewoeco/catalog/plugins/aiops-m6/hooks/hooks.json
+
+  ❯ ./register.ts hooks: session.start, session.end, command.run{command=aiops-m6}, ui.render{component=Pane} (default matcher key: plugin)
+  ❯ ./register.ts answers its own command: command.run{command=aiops-m6}
+  ❯ ./register.ts calls: $.clock.after, $.command.register, $.ui.invalidate, $.ui.open, $.ui.resolve
+  ❯ ./register.ts spelled at $.command.register: aiops-m6
+
+Provides:
+
+  ❯ modules: hooks/register.ts
+
+Plugin directory checks for /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp93ewoeco/catalog/plugins/aiops-m6. The plugin directory is the catalog that plugins are submitted to; this is a subset of what it runs.
+
+⚠ Found 1 plugin directory warning:
+
+  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.
+    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.
+
+About these checks:
+
+  ❯ hooks/hooks.json names a hooks module (a code file listed under `modules`). The plugin directory has rules of its own for such code, and these checks apply none of them, so passing here does not mean the directory accepts the plugin. The developer portal's own validation applies those rules.
+
+These plugin directory checks do not change the result below.
+
+The directory also runs a safety scan and a policy review that this command does not.
+
+ℹ Advice (does not change the verdict):
+
+  ❯ /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp93ewoeco/catalog/plugins/aiops-m6/README.md: This README has no line that installs "aiops-m6" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later. Validate the folder that holds its marketplace.json to have <owner>/<repo> filled in, and the name its marketplace lists it under.
+      /plugin install aiops-m6 --marketplace <owner>/<repo>
+
+✔ Validation passed
+ 
+claude plugin validate /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp93ewoeco/catalog/plugins/aiops-m6 --strict --profile directory cwd a exit 1
+Validating plugin manifest: /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp93ewoeco/catalog/plugins/aiops-m6/.claude-plugin/plugin.json
+
+Validating hooks: /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp93ewoeco/catalog/plugins/aiops-m6/hooks/hooks.json
+
+  ❯ ./register.ts hooks: session.start, session.end, command.run{command=aiops-m6}, ui.render{component=Pane} (default matcher key: plugin)
+  ❯ ./register.ts answers its own command: command.run{command=aiops-m6}
+  ❯ ./register.ts calls: $.clock.after, $.command.register, $.ui.invalidate, $.ui.open, $.ui.resolve
+  ❯ ./register.ts spelled at $.command.register: aiops-m6
+
+Provides:
+
+  ❯ modules: hooks/register.ts
+
+Plugin directory checks for /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp93ewoeco/catalog/plugins/aiops-m6. The plugin directory is the catalog that plugins are submitted to; this is a subset of what it runs.
+
+⚠ Found 1 plugin directory warning:
+
+  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.
+    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.
+
+About these checks:
+
+  ❯ hooks/hooks.json names a hooks module (a code file listed under `modules`). The plugin directory has rules of its own for such code, and these checks apply none of them, so passing here does not mean the directory accepts the plugin. The developer portal's own validation applies those rules.
+
+The directory also runs a safety scan and a policy review that this command does not.
+
+ℹ Advice (does not change the verdict):
+
+  ❯ /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp93ewoeco/catalog/plugins/aiops-m6/README.md: This README has no line that installs "aiops-m6" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later. Validate the folder that holds its marketplace.json to have <owner>/<repo> filled in, and the name its marketplace lists it under.
+      /plugin install aiops-m6 --marketplace <owner>/<repo>
+
+✘ Validation failed (--profile directory with --strict treats the plugin directory's warnings as errors)
+ 
+Traceback (most recent call last):
+  File "/Users/sapiece/innovationProject/ai-ops-mod/tests/m7-fix/package.py", line 47, in <module>
+    stage(new);cmd('validate',str(plug),'--strict');cmd('validate',str(plug),'--strict','--profile','directory');cmd('test',str(plug))
+                                                    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/sapiece/innovationProject/ai-ops-mod/tests/m7-fix/package.py", line 25, in cmd
+    print(r.stdout,r.stderr,flush=True);need(r.returncode==rc,'CLI failure');return r.stdout
+                                        ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/sapiece/innovationProject/ai-ops-mod/tests/m7-fix/package.py", line 8, in need
+    if not v: raise ValueError(msg)
+              ^^^^^^^^^^^^^^^^^^^^^
+ValueError: CLI failure

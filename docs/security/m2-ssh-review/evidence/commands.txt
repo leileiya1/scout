@@ -1,0 +1,14 @@
+从仓库根执行。所有 Target、身份、参数均为固定夹具；未连接真实 Target。
+0. shasum -a 256 -c docs/m2/files.sha256 -> before.sha-check
+   shasum -a 256 docs/m2/files.sha256 docs/m2/aiops-gateway-linux-arm64 docs/AI_Ops_Mod_Security_Architecture_Codex_Spec_v1.2.md；go version；bun --version；limactl --version；uname -sm；date -u -> subject.log
+1. ./scripts/verify-m2.sh -> protocol.log（stdout+stderr）
+2. M2_LAB_IMAGE="$img" ./scripts/verify-m2-linux.sh -> original-ssh.log（stdout+stderr）
+3. M2_LAB_IMAGE="$img" ./docs/security/m2-ssh-review/check.sh
+   初次 stdout -> first-observations.jsonl；第二次 -> second-observations.jsonl；仅校正管理员 sudo 策略查询结果的解读，保留两次测量误报与最终结果。
+   最终 stdout -> review.jsonl；stderr -> review.stderr。每次新建/销毁私有 VM，脚本不接受目标地址。
+   img 为本机已缓存的 Ubuntu 24.04 minimal ARM64 镜像，runner 校验其 SHA-256，不下载镜像。
+   审查副本在原 SSH 行为检查结束后加入 observe.py。客户 identity 与 host pin 来自同一版 TS；
+   观察点只记录有效配置白名单、权限位、数值与结果码，不导出私钥或会话环境。
+4. 直接依赖查询、file、rg -> surface.txt
+5. shasum -a 256 -c docs/m2/files.sha256 -> after.sha-check
+原脚本未改写；构建/SSH/独立测量退出码见 exits.txt。0=相应脚本成功；独立检查的 1=有观测失败，不是启动失败。

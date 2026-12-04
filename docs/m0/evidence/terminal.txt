@@ -1,0 +1,8 @@
+从原始 PTY 解码并摘取；不含控制码。
+baseline.ansi: v2.1.332
+mod.ansi: refused: this session has no built-in tools (--tools ""), so it takes none from p...
+probe.ansi: Failed to start server. Is port 0 in use?
+delivery.ansi: M0-CHECK stdin=true exit=1 sleepRejected=true stream=true tool=true fs=true state=true store=true
+delivery.ansi: M0-PANE-dock | No targets
+delivery.ansi: $.process.spawn(/bin/sleep) aborted
+delivery.ansi: M0-HOOK-timeout

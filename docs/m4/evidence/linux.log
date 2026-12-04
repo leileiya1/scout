@@ -1,0 +1,64 @@
+limactl version 2.3.0
+Booted disposable private VM; image sha256=7e938df669e3b1923595eeda97aa28569350c5283e05a835cc912a2486a54934
+Linux aarch64
+f2e39f9e2ab21787547a89eeae2ebdb937391e7781dcbb86b43fec614f806e9e  /opt/m4-lab/inspector
+d1b5bc39d7aa8091c03505f5d01f603d4bb66e4a840063c3ac5a5333df78cb0b  /opt/m4-lab/linux
+PASS jvm unknown metric blocked
+PASS jvm changed source binding
+PASS jvm expired snapshot
+PASS jvm invalid version
+PASS jvm numeric overflow
+PASS jvm params cannot enable execution
+PASS jvm active action refused
+PASS jvm tiny output bound
+PASS jvm unsupported version: no metric returned
+PASS go unknown metric blocked
+PASS go changed source binding
+PASS go expired snapshot
+PASS go invalid version
+PASS go numeric overflow
+PASS go params cannot enable execution
+PASS go active action refused
+PASS go tiny output bound
+PASS go unsupported version: no metric returned
+PASS python unknown metric blocked
+PASS python changed source binding
+PASS python expired snapshot
+PASS python invalid version
+PASS python numeric overflow
+PASS python params cannot enable execution
+PASS python active action refused
+PASS python tiny output bound
+PASS python unsupported version: no metric returned
+PASS node unknown metric blocked
+PASS node changed source binding
+PASS node expired snapshot
+PASS node invalid version
+PASS node numeric overflow
+PASS node params cannot enable execution
+PASS node active action refused
+PASS node tiny output bound
+PASS node unsupported version: no metric returned
+PASS dotnet unknown metric blocked
+PASS dotnet changed source binding
+PASS dotnet expired snapshot
+PASS dotnet invalid version
+PASS dotnet numeric overflow
+PASS dotnet params cannot enable execution
+PASS dotnet active action refused
+PASS dotnet tiny output bound
+PASS dotnet unsupported version: no metric returned
+PASS oversized snapshot
+PASS duplicate key
+PASS writable snapshot
+PASS snapshot not admin owned
+PASS symlink refused
+PASS missing source is not unknown runtime
+PASS root denied
+PASS jvm contract fixture {"kind":"runtime.passive.v1","classification":"D1","adapter":"builtin.jvm","version":"21.0.1","metrics":{"heapUsedBytes":2048,"liveThreads":6},"sourceMapping":"unsupported"}
+PASS go VM self-export {"kind":"runtime.passive.v1","classification":"D1","adapter":"builtin.go","version":"1.27.4","metrics":{"goroutines":1,"heapAllocBytes":57712},"sourceMapping":"unsupported"}
+PASS python VM self-export {"kind":"runtime.passive.v1","classification":"D1","adapter":"builtin.python","version":"3.12.3","metrics":{"allocatedBlocks":19067,"liveThreads":1},"sourceMapping":"unsupported"}
+PASS node contract fixture {"kind":"runtime.passive.v1","classification":"D1","adapter":"builtin.node","version":"22.1.0","metrics":{"heapUsedBytes":16384,"rssBytes":65536},"sourceMapping":"unsupported"}
+PASS dotnet contract fixture {"kind":"runtime.passive.v1","classification":"D1","adapter":"builtin.dotnet","version":"8.0.7","metrics":{"gcHeapBytes":1024,"threadPoolThreads":2},"sourceMapping":"unsupported"}
+PASS unknown runtime -> independently authorized M3 CPU {"capability":"cpu","classification":"D1","data":{"idleTicks":1688,"logicalCpus":2,"systemTicks":110,"userTicks":212}}
+Disposable VM, private Lima home and temporary test keys removed.

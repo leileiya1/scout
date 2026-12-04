@@ -1,0 +1,2 @@
+Two fresh builds: [10, 10]. Extracted members match staged files.
+sha256 cb90403e7de45912123a562dc3e1abedb1cc9e67c755a9e5137d4dc73cc444db  aiops-m6-local.zip

@@ -1,0 +1,85 @@
+--- before/gateway/m2/main_linux.go
++++ after/gateway/m2/main_linux.go
+@@ -8,7 +8,10 @@
+ 	"time"
+ )
+ 
+-const labID = 24042
++const (
++	labID           = 24042
++	prSetNoNewPrivs = 38 // Linux UAPI: PR_SET_NO_NEW_PRIVS
++)
+ 
+ func deny(code string) { os.Stderr.WriteString(code + "\n"); os.Exit(1) }
+ func main() {
+@@ -43,8 +46,10 @@
+ 			deny("UNSUPPORTED")
+ 		}
+ 	}
+-	// PR_SET_NO_NEW_PRIVS; no privilege fallback on unsupported kernels.
+-	if _, _, err := syscall.Syscall6(syscall.SYS_PRCTL, 38, 1, 0, 0, 0, 0); err != 0 {
++	// no_new_privs is per OS thread. The pure-Go runtime synchronizes this
++	// change with thread creation; later threads inherit it. No single-thread
++	// fallback, including when built with cgo or on an unsupported kernel.
++	if _, _, err := syscall.AllThreadsSyscall6(syscall.SYS_PRCTL, prSetNoNewPrivs, 1, 0, 0, 0, 0); err != 0 {
+ 		deny("UNSUPPORTED")
+ 	}
+ 	// Immutable lock inode provisioned by admin; separate SSH connections share one slot.
+binary docs/m2/aiops-gateway-linux-arm64
+SHA256 before 02f6a50aa4b037d92cca0379befab2ae2b364b66f49e39ffebf9b4eccab0d550
+SHA256 after  c5e1b4341267fce479fe126ac1c6cae2a89be48185ed92cede13659fe84b9e71
+--- before/tests/m2/transport.py
++++ after/tests/m2/transport.py
+@@ -111,7 +111,22 @@
+ finally:
+     agent.terminate();agent.wait(timeout=3)
+ p,child=hold()
+-check("no new privileges active","NoNewPrivs:\t1" in (child/"status").read_text())
++# Observe after admission hardening, not merely after exec(2) or on the leader.
++slot_inode = str(Path("/etc/aiops-m2/slot").stat().st_ino)
++for _ in range(100):
++    locks = (line.split() for line in Path("/proc/locks").read_text().splitlines())
++    if any(len(f) >= 6 and f[1:5] == ["FLOCK","ADVISORY","WRITE",child.name]
++           and f[5].rsplit(":",1)[-1] == slot_inode for f in locks):
++        break
++    time.sleep(.02)
++else:
++    raise RuntimeError("gateway not holding admission lock")
++samples = []
++for _ in range(3):
++    tasks = list((child/"task").glob("*/status"))
++    samples.append(bool(tasks) and all("NoNewPrivs:\t1" in task.read_text().splitlines() for task in tasks))
++    time.sleep(.03)
++check("all sampled gateway threads have no_new_privs after lock acquisition",all(samples))
+ r=call([*ssh,"-T",dest],body)
+ check("parallel connection cannot dispatch",r.returncode==1 and r.stderr.strip()==b"RESOURCE_LIMIT")
+ p.kill();p.wait(timeout=2);p.stdin.close()
+--- before/docs/m2/README.md
++++ after/docs/m2/README.md
+@@ -1,6 +1,8 @@
+ # M2 SSH Gateway · 隔离验收（2026-12-02）
+ 
+ **已用真实 SSH 会话验证 M2 的隔离边界；没有开放真实 Target。** macOS 上创建了一次性 Ubuntu 24.04 ARM64 虚拟机。测试 sshd、客户端和 Gateway 在 VM 内同一独立网络命名空间中运行，只有 loopback；虚拟机不挂载工作区、Home、Docker socket 或宿主 Agent。测试身份与主机密钥均临时生成，结束后删除整个测试 VM。未启动已有 VM、未改宿主 sshd、未注册 Claude 工具、未进入 M3。
++
++**当前版本：** [SSH-01 修复、复测和恢复](ssh-01-fix/README.md)。下文初验的二进制指纹、日志及 39 项清单均标识修复前版本；二进制链接指向当前版本。SSH-02 与 SSH-03 不在本次修复范围。
+ 
+ ## 可检查的交付
+ 
+--- before/docs/adr/014-m2-gateway.md
++++ after/docs/adr/014-m2-gateway.md
+@@ -4,3 +4,5 @@
+ 在没有可信持久审计和独立审批验证前，选择**编译期绑定唯一合成目标、服务以及无副作用的握手动作**，而不是把 M1 的模拟审批接到 SSH。纯 TypeScript 只描述固定身份和预置主机公钥，解析与本次请求关联的响应；模型、Adapter 均无运行入口。客户端永不接受 endpoint、命令、argv、密钥路径或环境参数。客户端别名不是授权；服务端从自身白名单判定，不采用请求方信任标签。所有环境均不开放 P2–P5。
+   
+ 专用账号的登录程序就是 Gateway，而非 /bin/sh；即使 sshd 按登录 shell 语义传入 -c，也只识别固定 ForceCommand 字面值，不解释字符串。Linux 进程与环境约束、拒绝转发、实测和剩余门槛见 [M2 报告](../m2/README.md)。管理员负责账户、锁文件与所有上级目录不可被诊断身份修改；回退优先关闭通道而非放宽策略。
++
++**SSH-01 补充决策**：仅在 CGO 关闭的 Linux Gateway 中，验证专用 UID/GID 和组后，在获取执行锁、读取 stdin 之前，用 Go 的 AllThreadsSyscall6 将不可撤回的 no_new_privs 标志设置到运行时管理的全部 OS 线程。Go 同步线程创建，之后克隆的线程继承标志。错误不回退到单线程调用。选择此方案而非增加受信 launcher 或修改整个 sshd 单元，避免扩大安装与身份切换边界。普通 SSH 回归改为取锁后逐线程检查；原独立审查断言不变。[整改记录](../m2/ssh-01-fix/README.md)。
+--- before/CHANGELOG.md
++++ after/CHANGELOG.md
+@@ -1,4 +1,7 @@
+ # 变更记录
++
++## 2026-12-02 · M2 SSH-01
++Gateway 对全部 Go OS 线程设置 no_new_privs，常规隔离回归不再只检查首线程。见 [整改和版本证据](docs/m2/ssh-01-fix/README.md)。
+ 
+ ## 2026-12-02 · M2 SSH Gateway
+ 新增 Go 单请求 Gateway、固定传输描述和 TS 回包验证、ForceCommand 专用入口及一次性 Linux/SSH 验证。唯一动作是无采集的协议检查，未开放真实 Target。见 [M2 验收](docs/m2/README.md)。

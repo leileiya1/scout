@@ -1,0 +1,2 @@
+PASS 48/48 M6 frozen files, original bytes after removing only the M7 additions on an extra copy.
+PASS no extra files, original workspace untouched; this does not test a Marketplace version downgrade.

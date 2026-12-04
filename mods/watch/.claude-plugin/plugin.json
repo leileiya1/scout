@@ -1,0 +1,1 @@
+{"name":"aiops-watch","version":"0.1.0","author":{"name":"AI Ops Mod project"},"description":"Streams structured service errors into the Claude session, which fixes local code and pushes a fix branch.","license":"Apache-2.0"}

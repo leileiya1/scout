@@ -1,0 +1,61 @@
+2.1.332 (Claude Code)
+Validating plugin manifest: /tmp/aiops-m0-check.96TgSm2p/mod/.claude-plugin/plugin.json
+
+  ❯ types ./types/index.d.ts declares on $: nothing (no EngineInterface member)
+  ❯ types ./types/index.d.ts declares state: aiops-m0.checked
+
+Validating hooks: /tmp/aiops-m0-check.96TgSm2p/mod/hooks/hooks.json
+
+  ❯ ./register.ts hooks: session.start, tool.call{tool=mcp__aiops-m0__status}, command.run{command=aiops-m0}, ui.render{component=Pane} (default matcher key: plugin), command.run{command=aiops-deadline}, command.run{command=aiops-cancel}, command.run{command=aiops-check}
+  ❯ ./register.ts answers its own command: command.run{command=aiops-m0}
+  ❯ ./register.ts answers its own command: command.run{command=aiops-cancel}
+  ❯ ./register.ts answers its own command: command.run{command=aiops-check}
+  ❯ ./register.ts gating hook with .catch: tool.call{tool=mcp__aiops-m0__status}
+  ❯ ./register.ts gating hook with .catch: command.run{command=aiops-deadline}
+  ❯ ./register.ts calls: $.clock.sleep, $.command.register, $.fs.read, $.process.run, $.process.spawn, $.state.get, $.state.set, $.store.delete, $.store.get, $.store.set, $.tool.call, $.tool.register, $.ui.open, $.ui.resolve
+  ❯ ./register.ts state writes: aiops-m0.checked
+  ❯ ./register.ts state reads: aiops-m0.checked
+
+Provides:
+
+  ❯ modules: hooks/register.ts
+
+Hosts not read for: modules (1)
+Hosts not declared: list what these parts reach under "network.hosts" in plugin.json
+
+Plugin directory checks for /tmp/aiops-m0-check.96TgSm2p/mod. The plugin directory is the catalog that plugins are submitted to; this is a subset of what it runs.
+
+✘ Found 1 problem the plugin directory refuses a submission for:
+
+  ❯ LICENSE: License missing (LICENSE_MISSING). This plugin has no LICENSE file and plugin.json has no `license`. The directory requires one of them.
+    Fix: Add a LICENSE file to the plugin folder, or set `license` (an SPDX id) in plugin.json. A LICENSE at the repository root also counts for a plugin in a sub-folder.
+
+⚠ Found 1 plugin directory warning:
+
+  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.
+    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.
+
+About these checks:
+
+  ❯ hooks/hooks.json names a hooks module (a code file listed under `modules`). The plugin directory has rules of its own for such code, and these checks apply none of them, so passing here does not mean the directory accepts the plugin. The developer portal's own validation applies those rules.
+
+These plugin directory checks do not change the result below. To fail on problems the directory refuses a submission for, run this command with --profile directory.
+
+The directory also runs a safety scan and a policy review that this command does not.
+
+ℹ Advice (does not change the verdict):
+
+  ❯ /tmp/aiops-m0-check.96TgSm2p/mod/README.md: This README has no line that installs "aiops-m0" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later. Validate the folder that holds its marketplace.json to have <owner>/<repo> filled in, and the name its marketplace lists it under.
+      /plugin install aiops-m0 --marketplace <owner>/<repo>
+
+✔ Validation passed
+
+tests/probe.test.ts:
+(pass) registration has only one closed-schema tool and the local probes [15.23ms]
+(pass) tool returns a constant without host services [6.49ms]
+(pass) unplaced pane falls back to display-only text [6.46ms]
+(pass) pane tree uses the placement supplied by the host [9.92ms]
+
+ 4 pass
+ 0 fail
+Ran 4 tests across 1 file. [0.11s]

@@ -1,0 +1,28 @@
+/var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp.CPDfJ9pqYr/collector: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, stripped
+f2e39f9e2ab21787547a89eeae2ebdb937391e7781dcbb86b43fec614f806e9e  /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp.CPDfJ9pqYr/collector
+bun test v1.3.14 (0d9b296a)
+
+tests/m4/adapters.test.ts:
+(pass) builtin.jvm detect + typed passive evidence, source disabled [2.49ms]
+(pass) builtin.jvm bad data, budgets, correlation and injection [1.03ms]
+(pass) builtin.jvm no escalation / no unsupported arguments [0.13ms]
+(pass) builtin.go detect + typed passive evidence, source disabled [0.03ms]
+(pass) builtin.go bad data, budgets, correlation and injection [0.16ms]
+(pass) builtin.go no escalation / no unsupported arguments [0.02ms]
+(pass) builtin.python detect + typed passive evidence, source disabled [0.03ms]
+(pass) builtin.python bad data, budgets, correlation and injection [0.20ms]
+(pass) builtin.python no escalation / no unsupported arguments [0.01ms]
+(pass) builtin.node detect + typed passive evidence, source disabled [0.02ms]
+(pass) builtin.node bad data, budgets, correlation and injection [0.09ms]
+(pass) builtin.node no escalation / no unsupported arguments [0.02ms]
+(pass) builtin.dotnet detect + typed passive evidence, source disabled [0.02ms]
+(pass) builtin.dotnet bad data, budgets, correlation and injection [0.10ms]
+(pass) builtin.dotnet no escalation / no unsupported arguments [0.02ms]
+(pass) unknown runtime returns only an offer of separately authorized linux capabilities [0.45ms]
+(pass) all environments deny P3, writes and model-supplied policy [0.10ms]
+(pass) timeout, single flight, cancellation, stop, and per-session proposal budget [0.20ms]
+
+ 18 pass
+ 0 fail
+ 204 expect() calls
+Ran 18 tests across 1 file. [17.00ms]

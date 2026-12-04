@@ -1,0 +1,61 @@
+limactl version 2.3.0
+Booted disposable private VM; image sha256=7e938df669e3b1923595eeda97aa28569350c5283e05a835cc912a2486a54934
+Linux aarch64
+OpenSSH_9.6p1 Ubuntu-3ubuntu13.18, OpenSSL 3.0.13 30 Jan 2024
+02f6a50aa4b037d92cca0379befab2ae2b364b66f49e39ffebf9b4eccab0d550  /opt/m2-lab/gateway
+permitrootlogin no
+x11forwarding no
+permittty no
+permituserrc no
+allowtcpforwarding no
+allowagentforwarding no
+disableforwarding yes
+allowstreamlocalforwarding no
+forcecommand /usr/local/libexec/aiops-gateway-m2
+loglevel ERROR
+authenticationmethods publickey
+permittunnel no
+permituserenvironment no
+PASS pinned key + dedicated user + forced binary + one request
+PASS auth rejects empty/client
+PASS auth rejects wrong/client
+PASS auth rejects known/other
+PASS original command
+PASS interactive empty session
+PASS unregistered action
+PASS extra frame
+PASS oversized stdin
+PASS output limit
+PASS cross target
+PASS cross service
+PASS pty
+PASS direct forwarding
+PASS remote forwarding
+PASS subsystem
+PASS sftp
+PASS legacy scp
+PASS dedicated uid/gid, no ordinary login shell
+PASS protected /usr/local/libexec/aiops-gateway-m2
+PASS protected /usr/local/libexec
+PASS protected /usr/local
+PASS protected /usr
+PASS protected /etc/aiops-m2
+PASS protected /etc
+PASS protected /
+PASS protected /etc/aiops-m2/authorized_keys
+PASS protected /etc/aiops-m2/sshd_config
+PASS protected /etc/aiops-m2/slot
+PASS no supplementary privileges
+PASS no sudo grant
+PASS no setuid/setgid/capabilities
+PASS temporary agent ready
+PASS agent, X11 and client environment not delivered
+forward requests: agent=True x11=True
+PASS agent and X11 forwarding requested
+PASS no new privileges active
+PASS parallel connection cannot dispatch
+PASS disconnected gateway exited within hard deadline
+PASS stalled stdin hard deadline
+PASS fresh request after timeout
+PASS TypeScript accepted actual correlated SSH response
+Disposable VM, private Lima home and temporary test keys removed.

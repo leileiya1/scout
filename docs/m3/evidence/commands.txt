@@ -1,0 +1,8 @@
+工作目录为项目根。所有 SSH/管理身份都是 VM 的临时身份，不使用真实目标。
+改前：shasum -a 256 -c docs/m2/ssh-01-fix/files.sha256 -> pre-m2.txt，exit 0；./scripts/verify-m2.sh -> pre-m2.log，exit 0。保存 6 个入口文档的原件。
+构建：在 gateway/m3 下，以 GOENV=off GOWORK=off GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local CGO_ENABLED=0 GOOS=linux GOARCH=arm64 执行 go build -buildvcs=false -trimpath -ldflags='-s -w -buildid=' -o ../../docs/m3/linux-collector-arm64 .，exit 0。
+./scripts/verify-m3.sh -> final-offline.log，exit 0。含 Darwin 可执行的协议单测、对目标 Linux 代码的 vet、产物比较及 TS 测试，不以 Darwin 证明 Linux 行为。
+M3_LAB_IMAGE="$img" ./scripts/verify-m3-linux.sh -> verified-linux.log，exit 0。输入请求由 tests/m3/frames.ts 生成；权限、数据与拒绝场景在 tests/m3/guest.py。每次全新 VM，固定镜像摘要见日志。
+offline.log、linux.log、acceptance.log、final-linux.log 为此前开发回归；最终报告采用 final-offline.log 和 verified-linux.log。
+在入口文档更新前运行 M2_LAB_IMAGE="$img" python3 docs/m2/ssh-01-fix/recheck.py -> m2-review.jsonl/m2-review.stderr，exit 0（未修改 M2 运行代码）。./scripts/verify-m1.sh、./docs/security/m1-permission-review/check.sh、./scripts/verify-m0.sh test -> m1.log、m1-review.jsonl、m0.log，exit 0。
+恢复复核：额外临时工作副本恢复归档原件，shasum -a 256 -c docs/m2/ssh-01-fix/files.sha256 -> recovery.log，exit 0。

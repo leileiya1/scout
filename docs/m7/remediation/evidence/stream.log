@@ -1,0 +1,11 @@
+bun test v1.3.14 (0d9b296a)
+
+tests/m7-fix/receive.test.ts:
+(pass) accept only complete canonical success from bounded single-character chunks [2.97ms]
+(pass) stdout over limit in a single or multiple chunks, stderr, unicode, wrong completion, id or junk stop immediately [0.25ms]
+(pass) timeout or cancel during a pending read returns without a late grant [0.08ms]
+
+ 3 pass
+ 0 fail
+ 22 expect() calls
+Ran 3 tests across 1 file. [10.00ms]

@@ -1,0 +1,6 @@
+scripts/verify-m6.sh exit=0
+scripts/verify-m1.sh exit=0
+scripts/verify-m2.sh exit=0
+scripts/verify-m3.sh exit=0
+scripts/verify-m4.sh exit=0
+scripts/verify-m5.sh exit=0

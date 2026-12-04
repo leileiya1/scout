@@ -1,0 +1,2 @@
+latest=v2.1.335 published_at=2026-12-03T00:17:36Z page=https://github.com/anthropics/claude-code/releases/tag/v2.1.335
+66e25bbf60d919f6e168ba7e986b074ea59dfddc8469ebedc314e98cd6c88937 (1043336 bytes) https://raw.githubusercontent.com/anthropics/claude-code/v2.1.335/mods/types/claude-code.d.ts

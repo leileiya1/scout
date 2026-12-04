@@ -1,0 +1,7 @@
+从仓库根运行；环境为 macOS arm64，客体为一次性 Linux aarch64。镜像输入摘要写在 verified-linux.log；没有服务器地址或业务凭据输入。
+改前：shasum -a 256 -c docs/m3/files.sha256 → pre-m3.txt；./scripts/verify-m3.sh → pre-m3.log。原文档另存 ../pre-m4.zip。
+构建固定产物：./scripts/verify-m4.sh build → build.log。最终 ./scripts/verify-m4.sh → verified-offline.log（exit 0）；构建参数、vet、cmp、strict、禁网测试和 AST 检查见脚本，变异输入与种子见 tests/m4/adapters.test.ts。
+M4_LAB_IMAGE="$img" ./scripts/verify-m4-linux.sh → verified-linux.log（58 PASS，VM 清理）；命令、合成输入和固定调用由脚本及 tests/m4/{guest.py,live.ts} 定义。linux.log 与 offline.log 为迭代记录，以 verified-* 为交付验证。
+开发工具缓存不足的首次失败见 scanner-build-failure.log。python3 tests/m4/scan-go.py "$vulndb_zip" → vuln.log（govulncheck exit 0，含数据库摘要）。
+回归：./scripts/verify-m0.sh test → m0.log；./scripts/verify-m1.sh → m1.log；./docs/security/m1-permission-review/check.sh → m1-review.jsonl；./scripts/verify-m2.sh → m2.log；M3_LAB_IMAGE="$img" ./scripts/verify-m3-linux.sh → m3-linux.log。没有复跑 M2 SSH 实验。
+额外副本恢复六份原件，再执行 shasum -a 256 -c docs/m3/files.sha256 → recovery.log（exit 0）。阶段清单在项目根执行 shasum -a 256 -c docs/m4/files.sha256。

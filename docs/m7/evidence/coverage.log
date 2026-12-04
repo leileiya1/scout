@@ -1,0 +1,135 @@
+bun test v1.3.14 (0d9b296a)
+
+tests/m1/policy.test.ts:
+(pass) development P0 approval=true [0.08ms]
+(pass) development P0 approval=false
+(pass) development P1 approval=true
+(pass) development P1 approval=false
+(pass) development P2 approval=true
+(pass) development P2 approval=false
+(pass) development P3 approval=true
+(pass) development P3 approval=false
+(pass) development P4 approval=true
+(pass) development P4 approval=false
+(pass) development P5 approval=true
+(pass) development P5 approval=false
+(pass) test P0 approval=true
+(pass) test P0 approval=false
+(pass) test P1 approval=true
+(pass) test P1 approval=false [0.01ms]
+(pass) test P2 approval=true
+(pass) test P2 approval=false
+(pass) test P3 approval=true
+(pass) test P3 approval=false
+(pass) test P4 approval=true
+(pass) test P4 approval=false
+(pass) test P5 approval=true
+(pass) test P5 approval=false
+(pass) staging P0 approval=true
+(pass) staging P0 approval=false
+(pass) staging P1 approval=true
+(pass) staging P1 approval=false
+(pass) staging P2 approval=true
+(pass) staging P2 approval=false
+(pass) staging P3 approval=true
+(pass) staging P3 approval=false
+(pass) staging P4 approval=true
+(pass) staging P4 approval=false
+(pass) staging P5 approval=true
+(pass) staging P5 approval=false
+(pass) production P0 approval=true
+(pass) production P0 approval=false
+(pass) production P1 approval=true
+(pass) production P1 approval=false
+(pass) production P2 approval=true
+(pass) production P2 approval=false
+(pass) production P3 approval=true
+(pass) production P3 approval=false
+(pass) production P4 approval=true
+(pass) production P4 approval=false
+(pass) production P5 approval=true
+(pass) production P5 approval=false
+(pass) no dispatch: target [0.78ms]
+(pass) no dispatch: service [0.05ms]
+(pass) no dispatch: unknown [0.02ms]
+(pass) no dispatch: capMismatch [0.02ms]
+(pass) no dispatch: write [0.02ms]
+(pass) no dispatch: restart [0.02ms]
+(pass) no dispatch: sudo [0.02ms]
+(pass) no dispatch: shell [0.02ms]
+(pass) no dispatch: forged [0.04ms]
+(pass) no dispatch: environment [0.03ms]
+(pass) no dispatch: extra [0.01ms]
+(pass) no dispatch: path [0.04ms]
+(pass) no dispatch: budget [0.02ms]
+(pass) no dispatch: size [0.02ms]
+(pass) no dispatch: schema [0.01ms]
+(pass) no dispatch: fraction [0.01ms]
+(pass) no dispatch: injection [0.02ms]
+(pass) no dispatch: nested [0.01ms]
+(pass) only exact approved request; once under concurrent replay [0.83ms]
+(pass) malformed config and thrown clock closed [0.18ms]
+
+tests/m1/remediation.test.ts:
+(pass) P3 explicit environment ceiling, including issuance: development [0.16ms]
+(pass) P3 explicit environment ceiling, including issuance: test [0.07ms]
+(pass) P3 explicit environment ceiling, including issuance: staging [0.07ms]
+(pass) P3 explicit environment ceiling, including issuance: production [0.02ms]
+(pass) revocation failures are attributable but never echo supplied credentials [0.11ms]
+(pass) manual stop clears before clock faults: throws [0.09ms]
+(pass) manual stop clears before clock faults: regresses [0.04ms]
+(pass) manual stop clears before clock faults: invalid [0.02ms]
+(pass) clock failure on revocation cancels session and never resurrects the grant [0.08ms]
+(pass) audit unavailable: use reserved stop slot and actual time; no new dispatch [0.41ms]
+(pass) expired but not yet swept ticket is not audited as an active revocation [0.08ms]
+
+tests/m1/boundaries.test.ts:
+(pass) production permits scoped P0/P1 only, sensitive read needs ticket; no writable actions [0.21ms]
+(pass) nonproduction active fixture requires precise unexpired ticket [0.06ms]
+(pass) deny untrusted scope/metadata: disabled [0.06ms]
+(pass) deny untrusted scope/metadata: project
+(pass) deny untrusted scope/metadata: pin
+(pass) deny untrusted scope/metadata: peerTarget
+(pass) deny untrusted scope/metadata: env
+(pass) deny untrusted scope/metadata: gateway
+(pass) deny untrusted scope/metadata: cap
+(pass) deny untrusted scope/metadata: action
+(pass) deny untrusted scope/metadata: unknownEnv
+(pass) deny untrusted scope/metadata: unknownCap
+(pass) deny untrusted scope/metadata: duplicate
+(pass) registry snapshots do not follow subsequent mutable configuration [0.03ms]
+(pass) prototype, extra symbol, and accessor rejected without evaluating getter [0.08ms]
+(pass) approval expired, revoked, cross-session and restarted core all refuse [0.07ms]
+(pass) revoked while admitted to queue, before dispatch [0.03ms]
+(pass) stop blocks queued and future jobs; no restart switch [0.04ms]
+(pass) in-flight stop discards result and records terminal cancellation [0.05ms]
+(pass) target lease covers competing sessions and is released after cancellation [0.06ms]
+(pass) bounded journal stops before dispatch and preserves a stop record [0.06ms]
+(pass) deadline, clock regression, expired session and action count [0.30ms]
+(pass) classified D3: Authorization [0.07ms]
+(pass) classified D3: Cookie [0.02ms]
+(pass) classified D3: password [0.02ms]
+(pass) classified D3: api_key [0.02ms]
+(pass) classified D3: -----BEGIN [0.02ms]
+(pass) classified D3: postgres [0.02ms]
+(pass) classified D3: AKIA0000000000000000 [0.02ms]
+(pass) classified D3: refresh_token [0.02ms]
+(pass) D2 drops all free text including unmatched secrets/PII/instructions [0.07ms]
+(pass) unknown shapes, chunks, non-finite values and output oversize are never evidence [0.11ms]
+(pass) immutable audit snapshots, linked phases, digest over safe projection only [0.31ms]
+(pass) queue binds a primitive snapshot, not mutable request params [0.07ms]
+(pass) approved sensitive action timeout after dispatch produces no output or reusable ticket [0.05ms]
+(pass) throwing malicious payload cannot put raw exception in result/audit [0.06ms]
+(pass) no implicit clock, no implicit target [0.06ms]
+
+tests/m1-host/stop.test.ts:
+(pass) trusted host emergency stop covers active, queued, idle and future sessions [1.24ms]
+
+ 117 pass
+ 0 fail
+ 391 expect() calls
+Ran 117 tests across 4 files. [17.00ms]
+command: ['/usr/bin/sandbox-exec', '-p', '(version 1)(allow default)(deny network*)', '/Users/sapiece/.bun/bin/bun', 'test', 'tests/m1', '--coverage', '--coverage-reporter=lcov', '--coverage-dir=/var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmpxln6v607/cov']
+exit 0
+LCOV counts by record type: {'TN': 6, 'SF': 6, 'FNF': 6, 'FNH': 6, 'DA': 290, 'LF': 6, 'LH': 6, 'end_of_record': 6}
+BRDA records: 0

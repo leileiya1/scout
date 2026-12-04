@@ -1,0 +1,457 @@
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,4 +1,7 @@
+ # 变更记录
++
++## 2026-12-02 · M1 权限审查整改
++预发布环境不再签发或执行 P3；撤销和停止记录实际事件时间、发起方和拒绝结果。保留单会话停止，新增仅可信宿主可用的同模块多会话紧急停止；未增加模型工具或远程权限。见[原审查的前后对照和恢复方法](docs/m1/remediation/README.md)。
+ 
+ ## 2026-12-02 · M1
+ 新增离线 Policy/Registry、审批模拟、证据分级与投影、内存审计和停止开关；无远程执行器，无 Mod 权限扩展。详见 [M1 验收](docs/m1/README.md)。
+--- a/README.md
++++ b/README.md
+@@ -2,7 +2,8 @@
+ 
+ 面向本地 Claude Code 的只读运维诊断 Mod。本仓库当前**已完成 M0 宿主核验和 M1 离线安全核心**；没有可用的服务器诊断功能。不要将探针安装到日常或生产环境。
+ 
+-- [M1 实现、验收与复核](docs/m1/README.md) · [纯 TypeScript 核心](core/m1/session.ts)
++- [M1 权限审查整改结果与复现](docs/m1/remediation/README.md) · [整改前审查](docs/security/m1-permission-review/README.md)
++- [M1 实现与适用范围](docs/m1/README.md) · [纯 TypeScript 核心](core/m1/session.ts)
+ - [M0 核验报告与下一阶段门槛](docs/m0/README.md)
+ - [架构及能力差异](docs/architecture.md) · [ADR](docs/adr/README.md) · [测试规范](docs/security/test-plan.md)
+ - [本地复核、安装边界与恢复](docs/operations/m0.md)
+--- a/core/m1/audit.ts
++++ b/core/m1/audit.ts
+@@ -1,22 +1,22 @@
+ import {refuse,type Code} from './validation'
+ import type {Plan} from './registry'
+ type Phase='deny'|'approval'|'revoke'|'admit'|'dispatch'|'finish'|'stop'
+-type Row=Readonly<{seq:number,session:string,target:string|null,request:number,atMs:number,outputHash:string|null,phase:Phase,code:Code,
+-  actor:'control'|'client'|'core',action:Plan['action']|null,approval:number|null}>
++export type Actor='control'|'client'|'core'
++type Row=Readonly<{seq:number,session:string,target:string|null,request:number,atMs:number|null,outputHash:string|null,phase:Phase,code:Code,
++  actor:Actor,action:Plan['action']|null,approval:number|null}>
+ // Reserve space for future terminal events before permitting a simulated action.
+ export class Journal {
+   #rows:Row[]=[]; #reserved=0
+-  constructor(private readonly session:string,private readonly target:string|null,private readonly limit:number,private readonly clock:()=>number){}
++  constructor(private readonly session:string,private readonly target:string|null,private readonly limit:number){}
+   reserve(count:number){
+     if(this.#rows.length+this.#reserved+count>this.limit) return refuse('AUDIT_UNAVAILABLE')
+     this.#reserved+=count
+     let remaining=count
+     return {
+-      append:(phase:Phase,code:Code,request:number,action:Plan['action']|null=null,approval:number|null=null,outputHash:string|null=null)=>{
++      append:(phase:Phase,code:Code,actor:Actor,atMs:number|null,request:number,action:Plan['action']|null=null,approval:number|null=null,outputHash:string|null=null)=>{
+         if(remaining<1) return refuse('AUDIT_UNAVAILABLE')
+-        const actor=phase==='approval'||phase==='revoke'||phase==='stop'?'control':phase==='admit'||phase==='deny'?'client':'core'
+         this.#rows.push(Object.freeze({seq:this.#rows.length+1,session:this.session,target:this.target,
+-          request,atMs:this.clock(),outputHash,actor,phase,code,action,approval}));remaining--;this.#reserved--
++          request,atMs,outputHash,actor,phase,code,action,approval}));remaining--;this.#reserved--
+       },
+       close:()=>{this.#reserved-=remaining;remaining=0}
+     }
+--- a/core/m1/registry.ts
++++ b/core/m1/registry.ts
+@@ -2,9 +2,11 @@
+ 
+ const environments=['production','development','test','staging'] as const
+ type Environment=typeof environments[number]
++// Every environment must have an explicit ceiling; new names cannot inherit active diagnostics.
++const maxRisk={development:3,test:3,staging:2,production:2} as const satisfies Record<Environment,2|3>
+ export function riskAllowed(environment:string,risk:number,approved:boolean):boolean {
+   if(!environments.some(x=>x===environment)||!Number.isInteger(risk)||risk<0||risk>3) return false
+-  if(risk===3 && environment==='production') return false
++  if(risk>maxRisk[environment as Environment]) return false
+   return risk<2 || approved===true
+ }
+ // Compiled catalogs, not extension points. No script, executable, IO handle or free path.
+--- a/core/m1/session.ts
++++ b/core/m1/session.ts
+@@ -1,4 +1,4 @@
+-import {Journal,checkpoint} from './audit'
++import {Journal,checkpoint,type Actor} from './audit'
+ import {projectEvidence,sample} from './evidence'
+ import {targetRegistry,resolve,type Plan} from './registry'
+ import {integer,refuse,reason,type Code} from './validation'
+@@ -9,6 +9,18 @@
+ 
+ // Only a trusted local configuration supplies these synthetic IDs. No persisted locks.
+ const activeTargets=new Set<string>()
++type Halt=(code:Exclude<Code,'OK'>,actor:'control'|'core',atMs?:number|null)=>void
++const hostSessions=new Set<WeakRef<Halt>>()
++let hostStopped=false
++
++// Trusted host entry only. Irreversible for this module instance, including future sessions.
++// The latch is set before callbacks so a clock callback cannot authorize new work.
++export function stopAllOfflineSessions():void{
++  if(hostStopped)return
++  hostStopped=true
++  for(const ref of hostSessions)ref.deref()?.('HOST_STOPPED','control')
++  hostSessions.clear()
++}
+ 
+ // This factory is called by the trusted offline harness only. Neither its control object
+ // nor the factory is registered with Claude. There is deliberately no executor parameter.
+@@ -22,30 +34,53 @@
+     last=t;return t
+   }
+   try{
++    if(hostStopped)refuse('HOST_STOPPED')
+     capacity=integer(harness.auditCapacity??512,8,4096,'CONFIG_DENIED')
+     start=time()
+     target=targetRegistry(configuration)
+   }catch(e){init=reason(e)}
+-  const audit=new Journal(sid,target?.id??null,capacity,()=>last)
++  const audit=new Journal(sid,target?.id??null,capacity)
+   const emergency=audit.reserve(1)
+   const tickets=new Map<string,Ticket>()
+   let stopped=false,issued=0,requests=0,dispatched=0
+-  function halt(code:Code){
+-    if(!stopped){
+-      stopped=true;tickets.clear()
+-      emergency.append('stop',code,0);emergency.close()
+-    }
++  // Registry entries do not keep abandoned session handles or raw fixture outputs alive.
++  const registration=new WeakRef<Halt>(halt)
++  function eventTime():number|null{
++    try{return time()}catch{return null}
++  }
++  function halt(code:Exclude<Code,'OK'>,actor:Exclude<Actor,'client'>,atMs?:number|null){
++    if(stopped)return
++    stopped=true
++    tickets.clear()
++    hostSessions.delete(registration)
++    // Disable first. Bad or regressing clocks cannot prevent a stop.
++    emergency.append('stop',code,actor,atMs===undefined?eventTime():atMs,0)
++    emergency.close()
++  }
++  function auditTime(){
++    const stamp=eventTime()
++    if(stamp===null)halt('INACTIVE','core',null)
++    return stamp
++  }
++  if(hostStopped)halt('HOST_STOPPED','control')
++  else if(target){
++    for(const ref of hostSessions)if(!ref.deref())hostSessions.delete(ref)
++    // A denied constructor still yields a closed session, never an untracked live one.
++    if(hostSessions.size>=256){target=undefined;init='RESOURCE_LIMIT'}
++    else hostSessions.add(registration)
+   }
+   function reserve(n:number){
+-    try{return audit.reserve(n)}catch{halt('AUDIT_UNAVAILABLE');return refuse('AUDIT_UNAVAILABLE')}
++    try{return audit.reserve(n)}catch{halt('AUDIT_UNAVAILABLE','core');return refuse('AUDIT_UNAVAILABLE')}
+   }
+   function active(){
+-    if(stopped) return refuse('INACTIVE')
+-    if(!target) return refuse(init)
+-    let t:number
+-    try { t=time() } catch { halt('INACTIVE'); return refuse('INACTIVE') }
+-    if(stopped) return refuse('INACTIVE')
+-    if(t-start>=180000){halt('TIMEOUT');return refuse('TIMEOUT')}
++    if(hostStopped)return refuse('HOST_STOPPED')
++    if(stopped)return refuse('INACTIVE')
++    if(!target)return refuse(init)
++    const t=eventTime()
++    if(t===null){halt('INACTIVE','core',null);return refuse('INACTIVE')}
++    if(hostStopped)return refuse('HOST_STOPPED')
++    if(stopped)return refuse('INACTIVE')
++    if(t-start>=180000){halt('TIMEOUT','core',t);return refuse('TIMEOUT')}
+     return target
+   }
+   function check(deadline:number){
+@@ -65,18 +100,27 @@
+       if(tickets.size>=20) refuse('RESOURCE_LIMIT')
+       const token=crypto.randomUUID()
+       const index=++issued
+-      entry.append('approval','OK',0,plan.action,index)
++      entry.append('approval','OK','control',last,0,plan.action,index)
+       tickets.set(token,{index,binding:plan.binding,until:last+ttlMs})
+       return token
+-    }catch(e){entry?.append('approval',reason(e),0);return null}
++    }catch(e){entry?.append('approval',reason(e),'control',auditTime(),0);return null}
+     finally{entry?.close()}
+   }
+   function revoke(token:string){
++    // Revoke before reading the clock or trying to allocate audit capacity.
+     const grant=tickets.get(token)
+-    if(!grant)return false
+     tickets.delete(token)
+-    try{const row=reserve(1);row.append('revoke','OK',0,null,grant.index);row.close();return true}
+-    catch{return false}
++    let row:ReturnType<typeof reserve>|undefined
++    try{
++      row=reserve(1)
++      const atMs=auditTime()
++      if(atMs!==null && atMs-start>=180000)halt('TIMEOUT','core',atMs)
++      const wasActive=grant!==undefined && atMs!==null && atMs<grant.until && !stopped && !hostStopped
++      const code=atMs===null?'INACTIVE':wasActive?'OK':'APPROVAL_NOT_ACTIVE'
++      row.append('revoke',code,'control',atMs,0,null,grant?.index??null)
++      return wasActive
++    }catch{return false}
++    finally{row?.close()}
+   }
+   async function run(raw:unknown,token?:unknown):Promise<Result>{
+     const request=++requests
+@@ -104,8 +148,8 @@
+         if(tickets.get(token as string)!==grant||last>=grant.until) refuse('APPROVAL_REQUIRED')
+         tickets.delete(token as string)
+       }
+-      rows.append('admit','OK',request,action,index);admitted=true
+-      rows.append('dispatch','OK',request,action,index)
++      rows.append('admit','OK','client',last,request,action,index);admitted=true
++      rows.append('dispatch','OK','core',last,request,action,index)
+       dispatched++
+       await Promise.resolve()
+       check(deadline)
+@@ -114,17 +158,17 @@
+       // Digest only the finite projection, never the raw payload.
+       const outputHash=await checkpointValue(safe)
+       check(deadline)
+-      rows.append('finish','OK',request,action,index,outputHash)
++      rows.append('finish','OK','core',last,request,action,index,outputHash)
+       return {ok:true,code:'OK',evidence:safe}
+     }catch(e){
+       const code=reason(e)
+-      rows?.append(admitted?'finish':'deny',code,request,action,index)
++      rows?.append(admitted?'finish':'deny',code,admitted?'core':'client',auditTime(),request,action,index)
+       return {ok:false,code}
+     }finally{rows?.close();if(lock!==null)activeTargets.delete(lock)}
+   }
+   return Object.freeze({
+     client:Object.freeze({run}),
+-    control:Object.freeze({approve,revoke,stop:()=>halt('INACTIVE'),count:()=>dispatched,
++    control:Object.freeze({approve,revoke,stop:()=>halt('INACTIVE','control'),count:()=>dispatched,
+       events:()=>audit.snapshot(),checkpoint:()=>checkpoint(audit.snapshot())})
+   })
+ }
+--- a/core/m1/validation.ts
++++ b/core/m1/validation.ts
+@@ -1,6 +1,6 @@
+ // Boundary: decoded data only; no string is ever interpreted as code or a path.
+ const codes = ['OK','INVALID_REQUEST','CONFIG_DENIED','TARGET_DENIED','SERVICE_DENIED',
+-  'IDENTITY_DENIED','UNKNOWN_ACTION','CAPABILITY_DENIED','RISK_DENIED','APPROVAL_REQUIRED',
++  'HOST_STOPPED','APPROVAL_NOT_ACTIVE','IDENTITY_DENIED','UNKNOWN_ACTION','CAPABILITY_DENIED','RISK_DENIED','APPROVAL_REQUIRED',
+   'RESOURCE_LIMIT','INACTIVE','AUDIT_UNAVAILABLE','TIMEOUT','BUSY','DATA_BLOCKED','INTERNAL_ERROR'] as const
+ export type Code=typeof codes[number]
+ const failures=new WeakMap<object,Code>()
+--- a/docs/adr/006-production-readonly.md
++++ b/docs/adr/006-production-readonly.md
+@@ -1,5 +1,7 @@
+ # ADR-006 · 生产硬拒绝（M1 离线采纳）
+ 背景：请求、模型和审批都不是环境标签的依据。选项：环境作为请求参数，或可信 Target 与模拟 peer 双向匹配。选择后者，拒绝附加字段。
+-决策：注册正向允许集，P4/P5 无入口；生产 P3 即使票据有效也不允许，P2 需独立审批。测试环境的 profile 也只返回固定合成布尔值。
++决策：按可信 Target 环境列出上限。P0/P1 仍须通过目标、服务和能力校验；各环境已注册的 P2 均须逐次审批。P3 仅 development、test 可申请，且只返回固定合成值；staging、production 在签票和派发前均拒绝 P3。P4/P5 在所有环境都没有入口。
++
++依据：基线 §12.1 枚举 staging，§6.2 未授予其主动诊断权限；未列出的许可不能从“非生产”推导。此为 M1 收紧默认值，不是修改 v1.2。未来若拟开放 staging P3，须另有正式权限决策、隔离验证及人审证据；生产禁令不变。
+ 安全与兼容：未认识的环境/服务/指纹/能力失败即拒绝；不提供旧策略兼容模式。配置仅初始化，变更需停止旧会话、重新建会话。
+ 回滚：停用会话；不迁移票据，不降级策略。证据：[P01/P02 测试](../../tests/m1/policy.test.ts)。真实主机标签与远端强制只读未验证。
+--- a/docs/adr/010-audit.md
++++ b/docs/adr/010-audit.md
+@@ -1,5 +1,7 @@
+ # ADR-010 · 有界内存审计与保留
+ 背景：M0 的 FS 契约不足以承诺安全落盘；丢弃旧记录会掩盖失败。M1 选择有上限、追加式的内存日志，不使用 Store、不写文件。
+ 决策：授权执行前预留准入、派发、终态位置，另留一个停止位置；容量耗尽触发停止，不能一边丢日志一边继续。审计仅用闭集理由码和已知 ID、相对时钟、审批序号、脱敏结果哈希；票据本身不入日志。快照冻结，SHA-256 检查点只检测相对已保留检查点的差异，不是独立签名。
++
++控制事件由状态转换处传入 actor，不从事件名猜测：人工调用的撤销和停止为 control；会话超时、时钟失效或审计不足造成的停止为 core。先撤权/停止，再读取当次单调时钟；异常、非法或倒退时 atMs 为 null，由 seq 表示追加顺序，不回填旧时间。审计可用时，未知、重复或已过期票据的撤销也留一条拒绝记录；记录内部审批序号（若仍可识别）或 null，不回显输入或异常内容。
+ 安全与兼容：无持久化期限，本轮记录只在该实例的内存生命周期内；进程崩溃不能恢复。已满的实例不能无限记录后续拒绝，停止记录说明审计降级。未提供跨机器时钟或远端审计。
+ 回滚：停止并丢弃模拟会话；生产持久化、保留/销毁策略和写入失败恢复须单独评审，不能改用存原始包。证据：[审计实现](../../core/m1/audit.ts)、[A01/P04](../../tests/m1/boundaries.test.ts)。
+--- a/docs/adr/012-budgets.md
++++ b/docs/adr/012-budgets.md
+@@ -2,4 +2,6 @@
+ 背景：UI 上的取消不等于执行端停止。比较仅在入队时检查与执行前后均检查；选择后者。
+ 决策：最大请求时长 10s、结果 64KiB、会话 180s / 20 次模拟派发，同一 JS 实例内同一 Target 并发 1，不自动重试。M1 中受信测试时钟驱动检查；未提供时钟、倒退或异常不运行。票据限定 ≤30s、绑定规范化元组，首次派发前同步消费。Kill Switch 使旧会话停止且清除票据，撤销检查发生在派发前；派发后的停止只抑制迟到结果并记录终态。
+ 安全与兼容：协作式检查点只适用于有界内存工作，不提供强制抢占、跨进程锁或远端取消。M2 必须独立计时、限制流量和确认清理。默认不把断线当作停止证明。
++
++范围：`control.stop()` 是单会话停止；另设可信宿主入口 `stopAllOfflineSessions()`，先置不可复位的同模块停止标志，再清空已登记会话的票据。排队请求不派发；已经派发的请求不能倒转，只抑制结果。停止后即使重新调用工厂也不能运行；没有“重新启用”的客户端权限。登记最多 256 个活跃会话，使用弱引用，显式停止时释放登记；满额则拒绝新会话，不允许未登记的会话运行。标志不跨 worker、独立模块副本或进程重启；不得把它当作持久隔离策略。见[多会话测试](../../tests/m1-host/stop.test.ts)。
+ 回滚：停用实例，不恢复未完成任务。证据：[状态机](../../core/m1/session.ts)、[并发、超时、取消测试](../../tests/m1/boundaries.test.ts)。
+--- a/docs/m1/README.md
++++ b/docs/m1/README.md
+@@ -1,6 +1,8 @@
+ # M1 安全核心 · 离线验收
+ 
+ **状态：实现并验收 M1 的内存边界，未进入 M2。** 未把代码注册为新的模型工具，未对 M0 原生 Mod 扩大权限，没有 SSH、真实 Gateway、本机 Target 自动发现、采集或安装动作。此前版本对应的生成声明与宿主核验仍见 [M0](../m0/README.md)。
++
++当前版本请以[权限审查整改报告、复测与文件清单](remediation/README.md)为准。下文的 105 项初验与原 SHA-256 清单用于识别**整改前**版本，不是当前实现的签核。
+ 
+ ## 如何使用 / 不应如何使用
+ 
+@@ -11,7 +13,9 @@
+     // {ok:true, code:'OK', evidence:{classification:'D0',cpuCount:4}}
+     s.control.stop()
+ 
+-4 是夹具常量，不是本机或远端观测。只有四个注册动作：项目元数据 P0、CPU 快照 P1、过滤日志 P2、非生产 profile 夹具 P3；两个较高等级的测试路径均需匹配的单次票据。没有可插入任意执行器的参数。
++4 是夹具常量，不是本机或远端观测。只有四个注册动作：项目元数据 P0、CPU 快照 P1、过滤日志 P2、仅开发/测试可用的 profile 夹具 P3；P2 和允许的 P3 均需匹配的单次票据。预发布与生产即使申请审批也不签发 P3。没有可插入任意执行器的参数。
++
++上例的 `s.control.stop()` 只停止该会话。受信宿主处理事故时可调用 [`stopAllOfflineSessions()`](../../core/m1/session.ts)，清空同一模块实例中活跃会话的票据并阻断后续会话；不向模型注册，也不代表已停止其他进程或机器。
+ 
+ ## 验收与实现位置
+ 
+@@ -35,5 +39,5 @@
+ - 纯 TS 核心处理的是已解码对象而非协议字节；尚不能验证重复 JSON 键、远端认证或主机真实身份。模拟 peer 不是独立的远端策略执行点。
+ - 人审为模拟；没有可信用户点击、跨进程原子消费、崩溃恢复、可信审计持久化或独立密钥。检查点不是不可篡改存储。时钟、可信配置、执行代码及控制平面不得由模型/其他 Mod 提供。
+ - 测试没有把原始日志送入 Pane、Claude、文件或网络；也没有验证这些实际下游的隔离。模型宿主集成前需要复核数据流和官方类型。宿主/远端进程树取消、跨会话跨进程预算均未验收。
+-- 变更前先以 M0 原清单校验通过，未覆盖 M0 证据。M1 对五个入口文档做了增量修改；[原件存档](pre-m1-docs.zip) 保留改前版本，[交付哈希](files.sha256) 记录本轮文件。要恢复到 M0，先备份后续修改，恢复归档中的五个文档，仅移走本轮新增文件；不要清理整个未跟踪仓库。用 docs/m0/files.sha256 校验。正式规范未改。
++- 初次 M1 实现前先以 M0 原清单校验通过，未覆盖 M0 证据。M1 对五个入口文档做了增量修改；[原件存档](pre-m1-docs.zip) 和[原 M1 清单](files.sha256) 标识初验版本。若要恢复到 M0，先按[整改恢复说明](remediation/README.md)在副本还原初验 M1，再恢复 M0 的五个文档、移走原 M1 新增文件，用 docs/m0/files.sha256 校验。不要清理整个未跟踪仓库。正式规范未改。
+ - 下一步需另行确认 M2：先在模拟协议中验证严格编解码、独立服务端 Registry 和预算，再使用一次性本地容器核验非特权身份、ForceCommand、禁止转发及断线清理。仍不连接真实服务器。
+--- a/docs/security/test-plan.md
++++ b/docs/security/test-plan.md
+@@ -35,4 +35,10 @@
+ 
+ ## 发布判定与事件演练
+ 
++M1 权限审查的回归细则（[整改证据](../m1/remediation/README.md)）：
++
++- P01：通过真实的离线签票和请求入口检查四个环境。staging 与 production 对 P3 即使申请审批也必须不签票、零派发；禁止把它们合并进测试环境。
++- A01：在可控时钟的不同时间签票、撤销、停止，逐条核对 atMs 与 actor；重复、未知及过期撤销要能解释且不能回显票据。时钟异常时检查 null 和仍生效的停止；日志满时检查预留的核心停止行和零新派发。
++- P04：在单独测试进程中分别观察已派发、待派发、空闲和新建会话；宿主紧急停止后，旧票作废、不返回迟到证据、不得新签票。重复停止不产生第二个停止事件；只停止单个会话不得误伤其他会话。
++
+ 基线 §18.8：强制安全项全过（失败或跳过即未通过）；零未修复 Critical/High；Medium 要有影响、缓解、接受人。关键模块分支覆盖率目标 ≥95%，不是替代负向断言的门槛。审批重放、任意 Shell、生产写入、未注册 Action、无审计执行、D3 泄露均阻断发布。按 §19 分别演练 Key 撤销、Gateway/Adapter 篡改隔离、上下文泄密后的停止和轮换；保留恢复验证而非仅记录“已回滚”。M7 安全评审与用户发布授权是两个不同门槛。
+--- a/scripts/verify-m1.sh
++++ b/scripts/verify-m1.sh
+@@ -23,4 +23,7 @@
+ offline "$bun_bin" "$compiler" -p core/m1
+ echo 'tsc EXIT 0; bun test ./tests/m1 --coverage'
+ offline "$bun_bin" test ./tests/m1 --coverage
++# A module-lifetime latch cannot be reset for another test. Exercise it in a fresh host.
++echo 'host emergency-stop suite (separate process)'
++offline "$bun_bin" test ./tests/m1-host
+ echo 'M1 suite EXIT 0'
+--- a/tests/m1/policy.test.ts
++++ b/tests/m1/policy.test.ts
+@@ -6,7 +6,7 @@
+ for (const env of ['development','test','staging','production'])
+   for (let p=0;p<=5;p++) for(const approved of [true,false])
+     test(env+' P'+p+' approval='+approved,()=>{
+-      expect(riskAllowed(env,p,approved)).toBe(p<=1 || (approved && (p===2 || (p===3 && env!=='production'))))
++      expect(riskAllowed(env,p,approved)).toBe(p<=1 || (approved && (p===2 || (p===3 && (env==='development'||env==='test')))))
+     })
+ 
+ for(const [name,delta] of Object.entries({
+--- /dev/null
++++ b/tests/m1-host/stop.test.ts
+@@ -0,0 +1,44 @@
++// Run in a fresh process: the host latch intentionally has no reset operation.
++import {test,expect} from 'bun:test'
++import {config,offline,logs,cpu} from '../m1/fixture'
++import {stopAllOfflineSessions} from '../../core/m1/session'
++test('trusted host emergency stop covers active, queued, idle and future sessions',async()=>{
++  const held=Array.from({length:256},()=>offline(config()))
++  const overflow=offline(config())
++  expect((await overflow.client.run(cpu)).code).toBe('RESOURCE_LIMIT')
++  expect(overflow.control.count()).toBe(0)
++  held.forEach(s=>s.control.stop())
++  expect((await overflow.client.run(cpu)).code).toBe('RESOURCE_LIMIT') // never silently activated
++
++  let t=100,broken=false
++  const a=offline(config(),{now:()=>t})
++  const c=config();c.target.id=c.peer.target='fixture-other'
++  const b=offline(c,{now:()=>t})
++  const idle=offline(config(),{now:()=>broken?NaN:t})
++  const others={...logs,target:'fixture-other'}
++  const ta=a.control.approve(logs),tb=b.control.approve(others),ti=idle.control.approve(logs)
++  const started=a.client.run(logs,ta)
++  await Promise.resolve()
++  expect(a.control.count()).toBe(1)
++  const queued=b.client.run(others,tb)
++  t=700;broken=true;stopAllOfflineSessions();stopAllOfflineSessions()
++  // Inspect idle session *before* any new request; the stop event is not lazy.
++  expect(idle.control.events().at(-1)).toMatchObject({phase:'stop',actor:'control',atMs:null,code:'HOST_STOPPED'})
++  expect(await started).toEqual({ok:false,code:'HOST_STOPPED'})
++  expect(await queued).toEqual({ok:false,code:'HOST_STOPPED'})
++  expect(b.control.count()).toBe(0)
++  for(const s of [a,b,idle]){
++    expect(s.control.events().filter(x=>x.phase==='stop')).toHaveLength(1)
++    expect(Object.keys(s.client)).toEqual(['run'])
++  }
++  expect(a.control.events().find(x=>x.phase==='stop')).toMatchObject({atMs:700,actor:'control'})
++  expect(typeof ti).toBe('string')
++  broken=false
++  expect(idle.control.revoke(ti!)).toBe(false)
++  // No private-table entry remains, even when the clock is healthy again.
++  expect(idle.control.events().at(-1)).toMatchObject({phase:'revoke',code:'APPROVAL_NOT_ACTIVE',approval:null})
++  const fresh=offline(config())
++  expect(fresh.control.approve(logs)).toBeNull()
++  expect(await fresh.client.run(logs,ta)).toEqual({ok:false,code:'HOST_STOPPED'})
++  expect(fresh.control.count()).toBe(0)
++})
+--- /dev/null
++++ b/tests/m1/remediation.test.ts
+@@ -0,0 +1,77 @@
++import {test,expect} from 'bun:test'
++import {config,cpu,logs,offline} from './fixture'
++const profile={...cpu,action:'runtime.profile.fixture',capability:'profile'}
++for (const env of ['development','test','staging','production']){
++  test('P3 explicit environment ceiling, including issuance: '+env,async()=>{
++    const s=offline(config(env))
++    const permitted=env==='development'||env==='test'
++    expect((await s.client.run(profile)).code).toBe(permitted?'APPROVAL_REQUIRED':'RISK_DENIED')
++    const token=s.control.approve(profile)
++    expect(token!==null).toBe(permitted)
++    expect((await s.client.run(profile,token)).code).toBe(permitted?'OK':'RISK_DENIED')
++    expect(s.control.count()).toBe(permitted?1:0)
++    s.control.stop()
++  })
++}
++test('revocation failures are attributable but never echo supplied credentials',()=>{
++  let t=10
++  const s=offline(config(),{now:()=>t})
++  const id=s.control.approve(logs)!
++  t=20;expect(s.control.revoke(id)).toBe(true)
++  t=30;expect(s.control.revoke(id)).toBe(false)
++  t=40;expect(s.control.revoke('PRIVATE_SYNTHETIC_MARKER')).toBe(false)
++  const rows=s.control.events()
++  const failures=rows.filter(x=>x.code==='APPROVAL_NOT_ACTIVE')
++  expect(rows[1]?.atMs).toBe(20)
++  expect(failures.map(x=>[x.atMs,x.actor,x.phase,x.approval])).toEqual([
++    [30,'control','revoke',null],[40,'control','revoke',null]])
++  for(const text of [id,'PRIVATE_SYNTHETIC_MARKER'])expect(JSON.stringify(rows)).not.toContain(text)
++  s.control.stop()
++})
++for(const clock of ['throws','regresses','invalid']){
++  test('manual stop clears before clock faults: '+clock,async()=>{
++    let broken=false
++    const s=offline(config(),{now:()=>{
++      if(!broken)return 100
++      if(clock==='throws')throw Error('PRIVATE_CLOCK_FAULT')
++      return clock==='invalid'?NaN:1
++    }})
++    const id=s.control.approve(logs)
++    const pending=s.client.run(logs,id)
++    broken=true;s.control.stop();s.control.stop()
++    expect((await pending).ok).toBe(false);expect(s.control.count()).toBe(0)
++    const stops=s.control.events().filter(x=>x.phase==='stop')
++    expect(stops).toHaveLength(1)
++    expect([stops[0]?.actor,stops[0]?.atMs]).toEqual(['control',null])
++    expect(JSON.stringify(s.control.events())).not.toContain('PRIVATE_CLOCK_FAULT')
++    broken=false;expect(s.control.approve(logs)).toBeNull()
++  })
++}
++test('clock failure on revocation cancels session and never resurrects the grant',async()=>{
++  let t=100
++  const s=offline(config(),{now:()=>t}),id=s.control.approve(logs)!
++  t=90;expect(s.control.revoke(id)).toBe(false)
++  const rows=s.control.events()
++  expect(rows.filter(x=>x.phase==='stop').map(x=>[x.actor,x.atMs,x.code])).toEqual([['core',null,'INACTIVE']])
++  expect(rows.filter(x=>x.phase==='revoke').map(x=>[x.actor,x.atMs,x.code])).toEqual([['control',null,'INACTIVE']])
++  t=110;expect((await s.client.run(logs,id)).ok).toBe(false);expect(s.control.count()).toBe(0)
++})
++test('audit unavailable: use reserved stop slot and actual time; no new dispatch',async()=>{
++  let t=50
++  const s=offline(config(),{now:()=>t,auditCapacity:8})
++  for(let i=0;i<7;i++)expect(s.control.revoke('unknown')).toBe(false)
++  t=70;expect((await s.client.run(cpu)).code).toBe('AUDIT_UNAVAILABLE')
++  const rows=s.control.events()
++  expect(rows).toHaveLength(8);expect(rows.at(-1)).toMatchObject({phase:'stop',code:'AUDIT_UNAVAILABLE',actor:'core',atMs:70})
++  expect(s.control.count()).toBe(0)
++})
++
++test('expired but not yet swept ticket is not audited as an active revocation',async()=>{
++  let t=100;const s=offline(config(),{now:()=>t})
++  const id=s.control.approve(logs,3)!
++  t=103
++  expect(s.control.revoke(id)).toBe(false)
++  expect(s.control.events().at(-1)).toMatchObject({phase:'revoke',actor:'control',atMs:103,code:'APPROVAL_NOT_ACTIVE'})
++  expect((await s.client.run(logs,id)).ok).toBe(false)
++  expect(s.control.count()).toBe(0);s.control.stop()
++})

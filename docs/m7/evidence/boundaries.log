@@ -1,0 +1,18 @@
+bun test v1.3.14 (0d9b296a)
+
+tests/m7/boundaries.test.ts:
+(pass) untrusted log: reject before evidence and never reflect into any tab [2.77ms]
+(pass) untrusted readme: reject before evidence and never reflect into any tab [0.07ms]
+(pass) untrusted stack: reject before evidence and never reflect into any tab [0.04ms]
+(pass) untrusted database: reject before evidence and never reflect into any tab [0.07ms]
+(pass) untrusted server: reject before evidence and never reflect into any tab [0.03ms]
+(pass) untrusted comment: reject before evidence and never reflect into any tab [0.03ms]
+(pass) untrusted adapter: reject before evidence and never reflect into any tab [0.03ms]
+(pass) untrusted report: reject before evidence and never reflect into any tab [0.03ms]
+(pass) all fourteen baseline production denials survive a control-plane approval attempt [2.48ms]
+(pass) one authorized sample: an inert credential label is denied before any result or audit disclosure [0.51ms]
+
+ 10 pass
+ 0 fail
+ 118 expect() calls
+Ran 10 tests across 1 file. [18.00ms]

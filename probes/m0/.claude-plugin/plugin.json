@@ -1,0 +1,6 @@
+{
+  "name": "aiops-m0",
+  "version": "0.0.1",
+  "description": "Offline host compatibility probe. No target or credentials.",
+  "author": {"name": "AI Ops Mod project"}
+}

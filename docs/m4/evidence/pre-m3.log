@@ -1,0 +1,3 @@
+ok  	aiops.local/linux-collector	1.047s
+d1b5bc39d7aa8091c03505f5d01f603d4bb66e4a840063c3ac5a5333df78cb0b  /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmp.THQ6BPTSYq/collector
+PASS client correlation, canonical syntax, range, size, exit and stderr

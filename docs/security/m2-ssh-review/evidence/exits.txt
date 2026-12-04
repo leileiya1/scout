@@ -1,0 +1,6 @@
+verify-m2.sh exit=0
+verify-m2-linux.sh exit=0
+check.sh exit=1
+check.sh (final) exit=1
+check.sh (named policy result) exit=1
+Original M2 manifest before/after exit=0; identical checks

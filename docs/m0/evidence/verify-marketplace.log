@@ -1,0 +1,55 @@
+2.1.332 (Claude Code)
+Validating marketplace manifest: /tmp/aiops-m0-check.GxUUx0YG/catalog/.claude-plugin/marketplace.json
+
+Validating hooks: /tmp/aiops-m0-check.GxUUx0YG/catalog/plugins/aiops-m0/hooks/hooks.json
+
+  ❯ ./register.ts hooks: session.start, tool.call{tool=mcp__aiops-m0__status}, command.run{command=aiops-m0}, ui.render{component=Pane} (default matcher key: plugin), command.run{command=aiops-deadline}, command.run{command=aiops-cancel}, command.run{command=aiops-check}
+  ❯ ./register.ts answers its own command: command.run{command=aiops-m0}
+  ❯ ./register.ts answers its own command: command.run{command=aiops-cancel}
+  ❯ ./register.ts answers its own command: command.run{command=aiops-check}
+  ❯ ./register.ts gating hook with .catch: tool.call{tool=mcp__aiops-m0__status}
+  ❯ ./register.ts gating hook with .catch: command.run{command=aiops-deadline}
+  ❯ ./register.ts calls: $.clock.sleep, $.command.register, $.fs.read, $.process.run, $.process.spawn, $.state.get, $.state.set, $.store.delete, $.store.get, $.store.set, $.tool.call, $.tool.register, $.ui.open, $.ui.resolve
+  ❯ ./register.ts state writes: aiops-m0.checked
+  ❯ ./register.ts state reads: aiops-m0.checked
+
+ℹ Advice (does not change the verdict):
+
+  ❯ /tmp/aiops-m0-check.GxUUx0YG/catalog/plugins/aiops-m0/README.md: This README has no line that installs "aiops-m0" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later. In it, replace <owner>/<repo> with the repository that holds the marketplace.
+      /plugin install aiops-m0 --marketplace <owner>/<repo>
+
+✔ Validation passed
+Adding marketplace…✔ Successfully added marketplace: aiops-m0-fixture (declared in user settings)
+Installing plugin "aiops-m0@aiops-m0-fixture"...✔ Successfully installed plugin: aiops-m0@aiops-m0-fixture (scope: user)
+Installed plugins:
+
+  ❯ aiops-m0@aiops-m0-fixture
+    Version: 0.0.1
+    Read from: /tmp/aiops-m0-check.GxUUx0YG/catalog/plugins/aiops-m0
+    Scope: user
+    Status: ✔ enabled
+
+Built-in plugins:
+
+  ❯ cc-plugin-agents-md@builtin
+    Status: ✔ enabled
+
+  ❯ cc-plugin-plugin-authoring@builtin
+    Status: ✔ enabled
+
+  ❯ cc-plugin-privacy@builtin
+    Status: ✔ enabled
+
+✔ Successfully uninstalled plugin: aiops-m0 (scope: user)
+✔ Successfully removed marketplace: aiops-m0-fixture
+Built-in plugins:
+
+  ❯ cc-plugin-agents-md@builtin
+    Status: ✔ enabled
+
+  ❯ cc-plugin-plugin-authoring@builtin
+    Status: ✔ enabled
+
+  ❯ cc-plugin-privacy@builtin
+    Status: ✔ enabled
+

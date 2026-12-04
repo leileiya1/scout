@@ -1,0 +1,6 @@
+Working directory: repository root. Time, OS and version: subject.log.
+shasum -a 256 -c docs/m1/files.sha256: rc=0 before; all 27 hashes verified again after writing the report.
+./scripts/verify-m1.sh: rc=0 (m1.log)
+./scripts/verify-m0.sh test: rc=0 (m0.log)
+./docs/security/m1-permission-review/check.sh: rc=1 (checks.jsonl, check-stderr.log)
+No network, remote identity or live executor in test runs.

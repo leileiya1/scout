@@ -1,0 +1,10 @@
+工作目录：项目根。使用本机缓存的固定 SHA-256 Ubuntu ARM64 镜像作为 M2_LAB_IMAGE；无外部 SSH 目标、无真实凭据。
+改前：shasum -a 256 -c docs/m2/files.sha256 与 shasum -a 256 -c docs/security/m2-ssh-review/files.sha256 → pre-m2.txt/pre-review.txt，退出 0。
+在冻结的完整旧版临时副本运行 M2_LAB_IMAGE="$img" ./docs/security/m2-ssh-review/check.sh → before.jsonl/before.stderr/before.exit。
+在 gateway/m2 执行（输出到仓库中的 Linux ARM64 产物）：
+GOENV=off GOWORK=off GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=readonly -buildvcs=false -trimpath -ldflags='-s -w -buildid=' -o ../../docs/m2/aiops-gateway-linux-arm64 .
+项目根执行 ./scripts/verify-m2.sh → protocol.log/build.exit（两次构建与当前交付二进制逐字节比较；fuzz、vet、TS 等）。
+M2_LAB_IMAGE="$img" ./scripts/verify-m2-linux.sh → after-ssh.log/ssh.exit。
+M2_LAB_IMAGE="$img" python3 docs/m2/ssh-01-fix/recheck.py → after.jsonl/after.stderr/after.exit（仅在临时副本更新受测版本指纹）。
+./scripts/verify-m1.sh，./docs/security/m1-permission-review/check.sh，./scripts/verify-m0.sh test → m1.log/m1-review.jsonl/m0.log/regression.exit。
+在额外临时副本恢复 pre-fix.zip 的 6 项原件，对原 M2 与原审查清单分别运行 shasum -a 256 -c → recovery.log，均退出 0。

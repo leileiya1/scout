@@ -1,0 +1,2 @@
+Isolated-copy rollback: restored 5 original documents from zip, verified 43/43 original M0 file hashes. No current workspace file reverted.
+Baseline SHA256: b5fa3b2234285b1a2d14d32047c16f9fd72645d0989d7df8e28f7057a0a4eded

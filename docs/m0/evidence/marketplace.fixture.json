@@ -1,0 +1,14 @@
+{
+  "name": "aiops-m0-fixture",
+  "owner": {
+    "name": "AI Ops Mod project"
+  },
+  "plugins": [
+    {
+      "name": "aiops-m0",
+      "source": "./plugins/aiops-m0",
+      "description": "Offline compatibility fixture"
+    }
+  ],
+  "description": "Temporary offline M0 installation test"
+}

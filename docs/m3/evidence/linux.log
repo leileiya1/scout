@@ -1,0 +1,45 @@
+limactl version 2.3.0
+Booted disposable private VM; image sha256=7e938df669e3b1923595eeda97aa28569350c5283e05a835cc912a2486a54934
+Linux aarch64
+d1b5bc39d7aa8091c03505f5d01f603d4bb66e4a840063c3ac5a5333df78cb0b  /opt/m3-lab/collector
+PASS cpu finite success
+PASS memory finite success
+PASS disk finite success
+PASS load finite success
+PASS processes finite success
+PASS network finite success
+PASS status finite success
+PASS logs finite success
+PASS memory matches independent MemTotal
+PASS disk matches root statvfs
+PASS cpu matches affinity and cumulative ticks
+PASS load matches proc within sampling tolerance
+PASS service ActiveState and mapped process count
+PASS network only numeric counters in private namespace
+PASS P2 slice yields counts only
+PASS no grant
+PASS expired grant
+PASS cross-request grant
+PASS old log window
+PASS raw message / synthetic secret never returned
+PASS log rows bounded
+PASS log bytes bounded
+PASS wrong target
+PASS wrong service
+PASS free path rejected
+PASS Docker unavailable
+PASS unregistered action
+PASS tiny output budget
+PASS root cannot collect
+PASS stale status not interpreted as healthy
+PASS snapshot symlink rejected
+PASS dedicated group only
+PASS actual VM frame cpu
+PASS actual VM frame memory
+PASS actual VM frame disk
+PASS actual VM frame load
+PASS actual VM frame processes
+PASS actual VM frame network
+PASS actual VM frame status
+PASS actual VM frame logs
+Disposable VM, private Lima home and temporary test keys removed.

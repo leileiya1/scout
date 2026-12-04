@@ -1,0 +1,15 @@
+// Written by Claude Code 2.1.332.
+   23553 mod/.claude-plugin/types/claude-code/index.d.ts
+0cab298516885f406c7762cf83b84334b5f5f02e1207abc79a02d136f518354b  mod/.claude-plugin/types/claude-code-mcp/index.d.ts
+c95a586dd7a3d4157d2709f0d9b9bf2e26e2a305affe6e4b69fe4e9923117185  mod/.claude-plugin/types/claude-code-tools/index.d.ts
+6b4affdbfe1dac358012190d564fa5c29e996df96c58e658fc9667e293c77343  mod/.claude-plugin/types/claude-code/index.d.ts
+75aed92a02defcb18af89f4d6f834c976945c28b7e09b0090776eb73c90953f2  mod/.claude-plugin/types/tsconfig.json
+b89f24fde1dd1ddfd08a5355a0cf1d1b8bbc25e9f7474c697fbe4d89dbb93c31  2.1.332.d.ts
+8a80c826f881dcc6f3d7ddd678b919bbef2e1b16698070683851793d147bd546  2.1.333.d.ts
+edc250578731457892114db2e8624121b36bf7190ceb62e4220dfc45d6122bf5  api.md
+b5d221459319c22c5c6f7b152b9e2b48beb78e18ad5eacfc644887bbd275f712  create.md
+d79df26e79bc5e0476c7e308a4b16965099cde5e866d16412248f64be76e6e6b  events.md
+e95f4c4058b408e43216a5231ed2ce5ea57231f5ebb856a4b74ec7ccf6d85936  interface.md
+8ca94af77a6a5d7a5c3e463e252029f467817e3404b9e0448e132024a110a2b4  overview.md
+9e6c46ca27005b77753740e33df94d578f59300fe6dbc4e8f049b748a7b74156  reference.md
+0f99e2b6bc11147c8e646bdd25058f0aa9038fccd350db3475ffceb0c0e53dce  test.md

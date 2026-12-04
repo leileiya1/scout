@@ -1,0 +1,78 @@
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1,6 +1,6 @@
+ # 项目开发规则
+ 
+-正式基线：[安全架构与实施规范 v1.2](docs/AI_Ops_Mod_Security_Architecture_Codex_Spec_v1.2.md)。每次改动先读基线、阶段表、相关 ADR 和测试规范；冲突时不要自行放宽基线。当前已授权至 M3 一次性隔离实验；M3 采集器只允许在 VM 内以专用低权限身份运行，不接入 M2 SSH 入口或模型工具；只使用合成目标、专用临时密钥和本机一次性 Linux VM，不得将实验配置接入真实目标。M4 及以后均须另行确认；M1 不注册真实执行工具，不连接服务器。先列改动和安全影响，完成本阶段验证后停下等确认。
++正式基线：[安全架构与实施规范 v1.2](docs/AI_Ops_Mod_Security_Architecture_Codex_Spec_v1.2.md)。每次改动先读基线、阶段表、相关 ADR 和测试规范；冲突时不要自行放宽基线。当前已授权至 M4 一次性隔离实验；M4 仅允许内置声明与管理员映射的被动数值快照，不安装业务依赖、不 Attach、不加载项目插件；M3 采集器只允许在 VM 内以专用低权限身份运行，不接入 M2 SSH 入口或模型工具；只使用合成目标、专用临时密钥和本机一次性 Linux VM，不得将实验配置接入真实目标。M5 及以后均须另行确认；M1 不注册真实执行工具，不连接服务器。先列改动和安全影响，完成本阶段验证后停下等确认。
+ 
+ - §4.2 I-01/02/04/10：永无任意命令、脚本、sudo；只选固定 Action，双端生产永久只读，审批、配置、提示词和 Adapter 均不能覆盖。V1 全环境禁止 P4/P5，生产禁止 P3，P2 须逐次审批。
+ - I-03/05/06：模型只提议，不能授权；Adapter 只声明能力，只运行内置/人工审核、固定版本代码。无策略、异常、超时、权限或身份不明一律拒绝；不得用宿主默认放行代替策略。
+--- a/README.md
++++ b/README.md
+@@ -1,7 +1,8 @@
+ # AI Ops Mod
+ 
+-面向本地 Claude Code 的只读运维诊断 Mod。本仓库当前**已有 M0 宿主核验、M1 离线核心、M2 一次性 SSH Gateway 和 M3 隔离 Linux 采集器**；面向实际服务器的诊断入口未开放。不要将探针安装到日常或生产环境。
++面向本地 Claude Code 的只读运维诊断 Mod。本仓库当前**已有 M0 宿主核验、M1 离线核心、M2 一次性 SSH Gateway 、M3 隔离 Linux 采集器和 M4 被动 Runtime Adapter**；面向实际服务器的诊断入口未开放。不要将探针安装到日常或生产环境。
+ 
++- [M4 五种 Runtime Adapter：指标、实测与限制](docs/m4/README.md) · [能力声明](core/m4/catalog.ts)
+ - [M3 通用 Linux 指标、受限日志和实测](docs/m3/README.md) · [采集器](gateway/m3/) · [TS 能力与证据校验](core/m3/wire.ts)
+ - [M2 Gateway：实现、Linux 实测、适用边界与复现](docs/m2/README.md) · [Go 源码](gateway/m2/)
+ - [M1 权限审查整改结果与复现](docs/m1/remediation/README.md) · [整改前审查](docs/security/m1-permission-review/README.md)
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,4 +1,7 @@
+ # 变更记录
++
++## 2026-12-02 · M4 被动 Runtime Adapter
++新增 JVM、Go、Python、Node.js、.NET 的内置声明、被动快照读取及 TS 校验。未知运行时可另行请求已授权 M3 能力；未接入真实 Target、SSH 或模型。见 [M4 验收](docs/m4/README.md)。
+ 
+ ## 2026-12-02 · M3 隔离 Linux 诊断
+ 新增七类被动只读指标、受限日志计数、Docker 不支持路径及逐项 VM 验收；未改变 M2 SSH 二进制、动作注册表或 Mod 权限。见 [M3](docs/m3/README.md)。
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -1,4 +1,6 @@
+ # 架构与差异评估 · M0
++
++**M4 更新**：受信宿主构建会话；Adapter 仅声明指标与所需能力，核心检查目标和 peer 的允许交集后从固定注册表生成请求。在隔离 VM 内，低权限检查器读取管理员映射的短期数值快照。专属能力还须匹配返回的 Adapter；未知运行时只能另行申请允许的 M3 能力。[ADR-007](adr/007-runtime-adapters.md)。
+ 
+ **M3 更新**：仅在一次性 VM 内，本地受信测试监督进程启动短生命周期、低权限采集器，对固定 Target/Service 派发七个 P1 动作；受限日志另需请求绑定的只读切片。输出进入独立 TS 白名单校验，不通过 M2 SSH 或模型工具。见 [ADR-015](adr/015-linux-collector.md)。
+ 
+--- a/docs/adr/README.md
++++ b/docs/adr/README.md
+@@ -4,6 +4,7 @@
+ 
+ | 编号 | 决策 | 当前状态 |
+ |---|---|---|
++| [007](007-runtime-adapters.md) | 内置 Runtime Adapter、安全审核与来源边界 | 隔离被动指标；未作发布签核 |
+ | [015](015-linux-collector.md) | M3 只读 Linux 采集及日志授权 | 一次性 Linux ARM64 VM，本地调用，SSH 不扩大 |
+ | [001](001-mods.md) | Mods API 与入口 | 2.1.332 本机验证 |
+ | [002](002-gateway.md) | 远端语言与部署 | Linux ARM64 静态构建及隔离 VM 实测 |
+@@ -16,4 +17,4 @@
+ | [011](011-capability.md) | Capability 模型 | M1 固定注册表 |
+ | [012](012-budgets.md) | 预算与取消 | M1 协作式；M2 已测握手进程的上限、断线与恢复 |
+ 
+-007 Adapter 审核、008 账户隔离、013 发布门槛仍预留。M0 原始 ADR 不覆盖，具体阶段状态见此索引。
++008 账户隔离、013 发布门槛仍预留。M0 原始 ADR 不覆盖，具体阶段状态见此索引。
+--- a/docs/security/test-plan.md
++++ b/docs/security/test-plan.md
+@@ -1,6 +1,6 @@
+ # 测试规范与发布门槛
+ 
+-基线 §§4、5、6、18–20 是验收准绳。本页是测试合同，不是安全认证。**M0 与 [M1 离线子集](../m1/README.md) 已执行；M2 的 SSH 隔离实验见[逐项验收与缺口](../m2/README.md)；M3 的 L01 子集已在[隔离 VM 验证](../m3/README.md)；M4–M7 均未执行。** P01–P04、D01、A01 的内存夹具结果与尚未验证的宿主/持久化/协议边界以 M1 报告为准。 不以 mock 证明 OS 权限、真实 Pane、SSH 或线上行为。
++基线 §§4、5、6、18–20 是验收准绳。本页是测试合同，不是安全认证。**M0 与 [M1 离线子集](../m1/README.md) 已执行；M2 的 SSH 隔离实验见[逐项验收与缺口](../m2/README.md)；M3 的 L01 子集已在[隔离 VM 验证](../m3/README.md)；M4 的 [AD01 隔离验收](../m4/README.md)已执行，实机与夹具分别列示；M5–M7 均未执行。** P01–P04、D01、A01 的内存夹具结果与尚未验证的宿主/持久化/协议边界以 M1 报告为准。 不以 mock 证明 OS 权限、真实 Pane、SSH 或线上行为。
+ 
+ ## 环境与证据
+ 
+@@ -37,6 +37,10 @@
+ 
+ 固定镜像、独立身份和私有网络；由宿主 TypeScript 发出固定 capability 请求，采集器按真实内核与一项映射服务投影数字，再通过同一请求 ID 校验返回帧。比对独立系统读数；分别测试错目标/服务、过期或伪造授权、凭据样式自由文本、快照缺陷、时间/输出/并发边界。Docker 无安全来源时只允许 UNSUPPORTED。受限日志正例是合成、单次文件描述符授权，不替代真实人审证明。[脚本与范围](../m3/README.md)。
+ 
++### AD01 的可执行判据
++
++五个内置适配器分别校验版本、指标字段、参数变异、风险、资源及源码映射禁用；恶意自由文本和重复字段不产证据。检查固定依赖图、客户端禁网、客体仅 loopback、快照所有权/时限、P3 硬拒绝、未知运行时回退及错误不回退。实测对象、漏洞库日期与剩余人工门槛以 [M4 报告](../m4/README.md) 为准。
++
+ ## 发布判定与事件演练
+ 
+ M1 权限审查的回归细则（[整改证据](../m1/remediation/README.md)）：

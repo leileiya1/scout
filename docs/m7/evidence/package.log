@@ -1,0 +1,501 @@
+PASS changed copy rejected before staging
+member .claude-plugin/plugin.json 1bbd9088781912472f34a655e594c89cb6eaea19837cf35af95ce50a8f8887a0
+member README.md 14c993af1680fe002e3cdcdb02117a0dc341e0ab1b7c1e19cd400414c4b6d65b
+member core/m1/registry.ts d01f0fded4c7f3bb613f66579e3db85246959571abf3b30b0f77ff5fdd9aa5b7
+member core/m1/validation.ts 5ab5a643df94051530bf96eb66955a002b733826a6be27d86fdcf75e4bd73fcf
+member core/m6/display.ts d114d9eebe9ec3edac6a61ea9f7c51f94e52c5e86bd37ca045cc601bf5f8b573
+member core/m6/policy.ts 77bab18cc29416abaf1e7d854a8cc683f85b216fed05511c4965f8425663c253
+member core/m6/workflow.ts fc88f32b4191e70cd77f109e9de17d983752ab95caf19df252df5b68f4d735c0
+member hooks/hooks.json 1c3cfc433b9383b0f6d714b7599d81bbc585d104ae2dffe321a190d81010ce5b
+member hooks/register.ts 9a6869a9f2954229c8fe512e812d858e88e8b9f4bd755bb3f9345d4a621903d9
+member tests/pane.test.ts 63bb279f28560c3ca21c74b006bac8b842733352f48a6b0ca48ef646a2bd2f7c
+PASS exact ZIP members, source bytes and member types
+$ claude plugin validate /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/catalog/plugins/aiops-m6 --strict [cwd=project-a] exit 0
+Validating plugin manifest: /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/catalog/plugins/aiops-m6/.claude-plugin/plugin.json
+
+Validating hooks: /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/catalog/plugins/aiops-m6/hooks/hooks.json
+
+  ❯ ./register.ts hooks: session.start, session.end, command.run{command=aiops-m6}, ui.render{component=Pane} (default matcher key: plugin)
+  ❯ ./register.ts answers its own command: command.run{command=aiops-m6}
+  ❯ ./register.ts calls: $.clock.after, $.command.register, $.ui.invalidate, $.ui.open, $.ui.resolve
+  ❯ ./register.ts spelled at $.command.register: aiops-m6
+
+Provides:
+
+  ❯ modules: hooks/register.ts
+
+Plugin directory checks for /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/catalog/plugins/aiops-m6. The plugin directory is the catalog that plugins are submitted to; this is a subset of what it runs.
+
+✘ Found 1 problem the plugin directory refuses a submission for:
+
+  ❯ LICENSE: License missing (LICENSE_MISSING). This plugin has no LICENSE file and plugin.json has no `license`. The directory requires one of them.
+    Fix: Add a LICENSE file to the plugin folder, or set `license` (an SPDX id) in plugin.json. A LICENSE at the repository root also counts for a plugin in a sub-folder.
+
+⚠ Found 1 plugin directory warning:
+
+  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.
+    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.
+
+About these checks:
+
+  ❯ hooks/hooks.json names a hooks module (a code file listed under `modules`). The plugin directory has rules of its own for such code, and these checks apply none of them, so passing here does not mean the directory accepts the plugin. The developer portal's own validation applies those rules.
+
+These plugin directory checks do not change the result below. To fail on problems the directory refuses a submission for, run this command with --profile directory.
+
+The directory also runs a safety scan and a policy review that this command does not.
+
+ℹ Advice (does not change the verdict):
+
+  ❯ /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/catalog/plugins/aiops-m6/README.md: This README has no line that installs "aiops-m6" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later. Validate the folder that holds its marketplace.json to have <owner>/<repo> filled in, and the name its marketplace lists it under.
+      /plugin install aiops-m6 --marketplace <owner>/<repo>
+
+✔ Validation passed
+ 
+$ claude plugin validate /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/catalog/plugins/aiops-m6 --strict --profile directory [cwd=project-a] exit 1
+Validating plugin manifest: /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/catalog/plugins/aiops-m6/.claude-plugin/plugin.json
+
+Validating hooks: /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/catalog/plugins/aiops-m6/hooks/hooks.json
+
+  ❯ ./register.ts hooks: session.start, session.end, command.run{command=aiops-m6}, ui.render{component=Pane} (default matcher key: plugin)
+  ❯ ./register.ts answers its own command: command.run{command=aiops-m6}
+  ❯ ./register.ts calls: $.clock.after, $.command.register, $.ui.invalidate, $.ui.open, $.ui.resolve
+  ❯ ./register.ts spelled at $.command.register: aiops-m6
+
+Provides:
+
+  ❯ modules: hooks/register.ts
+
+Plugin directory checks for /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/catalog/plugins/aiops-m6. The plugin directory is the catalog that plugins are submitted to; this is a subset of what it runs.
+
+✘ Found 1 problem the plugin directory refuses a submission for:
+
+  ❯ LICENSE: License missing (LICENSE_MISSING). This plugin has no LICENSE file and plugin.json has no `license`. The directory requires one of them.
+    Fix: Add a LICENSE file to the plugin folder, or set `license` (an SPDX id) in plugin.json. A LICENSE at the repository root also counts for a plugin in a sub-folder.
+
+⚠ Found 1 plugin directory warning:
+
+  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.
+    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.
+
+About these checks:
+
+  ❯ hooks/hooks.json names a hooks module (a code file listed under `modules`). The plugin directory has rules of its own for such code, and these checks apply none of them, so passing here does not mean the directory accepts the plugin. The developer portal's own validation applies those rules.
+
+The directory also runs a safety scan and a policy review that this command does not.
+
+ℹ Advice (does not change the verdict):
+
+  ❯ /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/catalog/plugins/aiops-m6/README.md: This README has no line that installs "aiops-m6" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later. Validate the folder that holds its marketplace.json to have <owner>/<repo> filled in, and the name its marketplace lists it under.
+      /plugin install aiops-m6 --marketplace <owner>/<repo>
+
+✘ Validation failed (--profile directory: the plugin directory would refuse a submission of this plugin)
+ 
+PUBLIC_DIRECTORY_EXIT 1
+$ claude plugin test /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/catalog/plugins/aiops-m6 [cwd=project-a] exit 0
+Testing the mod in /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/catalog/plugins/aiops-m6
+
+tests/pane.test.ts:
+(pass) pane tabs, bound pending card, skip only, findings and report [31.97ms]
+(pass) pane cancellation and kill stop native scheduled callbacks [18.71ms]
+(pass) foreign instance, narrow/no surface and non-composer cannot escalate [12.35ms]
+(pass) foreign handle cannot press a control as its own [10.51ms]
+
+ 4 pass
+ 0 fail
+Ran 4 tests across 1 file. [0.15s]
+ 
+$ claude plugin list --json [cwd=project-b] exit 0
+[
+  {
+    "id": "cc-plugin-agents-md@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "AGENTS.md",
+    "summary": "AGENTS.md as project instructions",
+    "category": "model-input",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-plugin-authoring@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Plugin authoring",
+    "summary": "How to write and debug plugins",
+    "category": "skills-and-agents",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-privacy@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "Privacy",
+    "summary": "Blocks your email as a client ID",
+    "category": "security",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-verbs@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Spinner verbs",
+    "summary": "The words beside the spinner",
+    "category": "interface",
+    "defaultEnabled": true
+  }
+]
+ 
+$ claude plugin marketplace add /var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/catalog [cwd=project-a] exit 0
+Adding marketplace…✔ Successfully added marketplace: m7-local-audit (declared in user settings)
+ 
+$ claude plugin install aiops-m6@m7-local-audit --scope user [cwd=project-a] exit 0
+Installing plugin "aiops-m6@m7-local-audit"...✔ Successfully installed plugin: aiops-m6@m7-local-audit (scope: user)
+ 
+$ claude plugin list --json [cwd=project-b] exit 0
+[
+  {
+    "id": "aiops-m6@m7-local-audit",
+    "version": "0.6.0",
+    "scope": "user",
+    "enabled": true,
+    "installPath": "/var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/config/plugins/cache/m7-local-audit/aiops-m6/0.6.0",
+    "readFromFolder": "/var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/catalog/plugins/aiops-m6",
+    "folderVersion": "0.6.0",
+    "installedAt": "2026-12-03T02:12:37.214Z",
+    "lastUpdated": "2026-12-03T02:12:37.214Z",
+    "projectEnabled": false
+  },
+  {
+    "id": "cc-plugin-agents-md@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "AGENTS.md",
+    "summary": "AGENTS.md as project instructions",
+    "category": "model-input",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-plugin-authoring@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Plugin authoring",
+    "summary": "How to write and debug plugins",
+    "category": "skills-and-agents",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-privacy@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "Privacy",
+    "summary": "Blocks your email as a client ID",
+    "category": "security",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-verbs@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Spinner verbs",
+    "summary": "The words beside the spinner",
+    "category": "interface",
+    "defaultEnabled": true
+  }
+]
+ 
+$ claude plugin disable aiops-m6@m7-local-audit --scope user [cwd=project-a] exit 0
+✔ Successfully disabled plugin: aiops-m6 (scope: user)
+ 
+$ claude plugin list --json [cwd=project-b] exit 0
+[
+  {
+    "id": "aiops-m6@m7-local-audit",
+    "version": "0.6.0",
+    "scope": "user",
+    "enabled": false,
+    "installPath": "/var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/config/plugins/cache/m7-local-audit/aiops-m6/0.6.0",
+    "readFromFolder": "/var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/catalog/plugins/aiops-m6",
+    "folderVersion": "0.6.0",
+    "installedAt": "2026-12-03T02:12:37.214Z",
+    "lastUpdated": "2026-12-03T02:12:37.214Z",
+    "projectEnabled": false
+  },
+  {
+    "id": "cc-plugin-agents-md@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "AGENTS.md",
+    "summary": "AGENTS.md as project instructions",
+    "category": "model-input",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-plugin-authoring@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Plugin authoring",
+    "summary": "How to write and debug plugins",
+    "category": "skills-and-agents",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-privacy@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "Privacy",
+    "summary": "Blocks your email as a client ID",
+    "category": "security",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-verbs@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Spinner verbs",
+    "summary": "The words beside the spinner",
+    "category": "interface",
+    "defaultEnabled": true
+  }
+]
+ 
+$ claude plugin enable aiops-m6@m7-local-audit --scope user [cwd=project-a] exit 0
+✔ Successfully enabled plugin: aiops-m6 (scope: user)
+ 
+$ claude plugin list --json [cwd=project-b] exit 0
+[
+  {
+    "id": "aiops-m6@m7-local-audit",
+    "version": "0.6.0",
+    "scope": "user",
+    "enabled": true,
+    "installPath": "/var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/config/plugins/cache/m7-local-audit/aiops-m6/0.6.0",
+    "readFromFolder": "/var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/catalog/plugins/aiops-m6",
+    "folderVersion": "0.6.0",
+    "installedAt": "2026-12-03T02:12:37.214Z",
+    "lastUpdated": "2026-12-03T02:12:37.214Z",
+    "projectEnabled": false
+  },
+  {
+    "id": "cc-plugin-agents-md@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "AGENTS.md",
+    "summary": "AGENTS.md as project instructions",
+    "category": "model-input",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-plugin-authoring@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Plugin authoring",
+    "summary": "How to write and debug plugins",
+    "category": "skills-and-agents",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-privacy@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "Privacy",
+    "summary": "Blocks your email as a client ID",
+    "category": "security",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-verbs@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Spinner verbs",
+    "summary": "The words beside the spinner",
+    "category": "interface",
+    "defaultEnabled": true
+  }
+]
+ 
+$ claude plugin uninstall aiops-m6@m7-local-audit --scope user [cwd=project-a] exit 0
+✔ Successfully uninstalled plugin: aiops-m6 (scope: user)
+ 
+$ claude plugin list --json [cwd=project-b] exit 0
+[
+  {
+    "id": "cc-plugin-agents-md@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "AGENTS.md",
+    "summary": "AGENTS.md as project instructions",
+    "category": "model-input",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-plugin-authoring@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Plugin authoring",
+    "summary": "How to write and debug plugins",
+    "category": "skills-and-agents",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-privacy@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "Privacy",
+    "summary": "Blocks your email as a client ID",
+    "category": "security",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-verbs@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Spinner verbs",
+    "summary": "The words beside the spinner",
+    "category": "interface",
+    "defaultEnabled": true
+  }
+]
+ 
+$ claude plugin install aiops-m6@m7-local-audit --scope user [cwd=project-a] exit 0
+Installing plugin "aiops-m6@m7-local-audit"...✔ Successfully installed plugin: aiops-m6@m7-local-audit (scope: user)
+ 
+$ claude plugin list --json [cwd=project-b] exit 0
+[
+  {
+    "id": "aiops-m6@m7-local-audit",
+    "version": "0.6.0",
+    "scope": "user",
+    "enabled": true,
+    "installPath": "/var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/config/plugins/cache/m7-local-audit/aiops-m6/0.6.0",
+    "readFromFolder": "/var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/m7-release-c4r0br7s/catalog/plugins/aiops-m6",
+    "folderVersion": "0.6.0",
+    "installedAt": "2026-12-03T02:12:37.905Z",
+    "lastUpdated": "2026-12-03T02:12:37.905Z",
+    "projectEnabled": false
+  },
+  {
+    "id": "cc-plugin-agents-md@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "AGENTS.md",
+    "summary": "AGENTS.md as project instructions",
+    "category": "model-input",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-plugin-authoring@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Plugin authoring",
+    "summary": "How to write and debug plugins",
+    "category": "skills-and-agents",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-privacy@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "Privacy",
+    "summary": "Blocks your email as a client ID",
+    "category": "security",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-verbs@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Spinner verbs",
+    "summary": "The words beside the spinner",
+    "category": "interface",
+    "defaultEnabled": true
+  }
+]
+ 
+$ claude plugin uninstall aiops-m6@m7-local-audit --scope user [cwd=project-a] exit 0
+✔ Successfully uninstalled plugin: aiops-m6 (scope: user)
+ 
+$ claude plugin marketplace remove m7-local-audit [cwd=project-a] exit 0
+✔ Successfully removed marketplace: m7-local-audit
+ 
+$ claude plugin list --json [cwd=project-b] exit 0
+[
+  {
+    "id": "cc-plugin-agents-md@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "AGENTS.md",
+    "summary": "AGENTS.md as project instructions",
+    "category": "model-input",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-plugin-authoring@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Plugin authoring",
+    "summary": "How to write and debug plugins",
+    "category": "skills-and-agents",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-privacy@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "Privacy",
+    "summary": "Blocks your email as a client ID",
+    "category": "security",
+    "defaultEnabled": true
+  },
+  {
+    "id": "cc-plugin-verbs@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Spinner verbs",
+    "summary": "The words beside the spinner",
+    "category": "interface",
+    "defaultEnabled": true
+  }
+]
+ 
+PASS pinned package clean local install, visibility in second project, disable/enable, removal, same-version reinstall and cleanup

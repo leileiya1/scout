@@ -1,0 +1,10 @@
+docs/security/m1-permission-review/README.md: OK
+docs/security/m1-permission-review/check.sh: OK
+docs/security/m1-permission-review/evidence/check-stderr.log: OK
+docs/security/m1-permission-review/evidence/checks.jsonl: OK
+docs/security/m1-permission-review/evidence/commands.txt: OK
+docs/security/m1-permission-review/evidence/m0.log: OK
+docs/security/m1-permission-review/evidence/m1.log: OK
+docs/security/m1-permission-review/evidence/subject.log: OK
+docs/security/m1-permission-review/review.ts: OK
+docs/security/m1-permission-review/surface.mjs: OK

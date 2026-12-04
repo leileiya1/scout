@@ -1,0 +1,10 @@
+
+tests/probe.test.ts:
+(pass) registration has only one closed-schema tool and the local probes [15.43ms]
+(pass) tool returns a constant without host services [7.02ms]
+(pass) unplaced pane falls back to display-only text [7.02ms]
+(pass) pane tree uses the placement supplied by the host [11.22ms]
+
+ 4 pass
+ 0 fail
+Ran 4 tests across 1 file. [0.14s]

@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""Just enough docker: `inspect` of a running container, `logs --follow --timestamps --since T NAME` of a file."""
+import os, sys, time
+host, name = os.environ["FAKE_HOST"], sys.argv[-1]
+if not os.path.exists(f"{host}/{name}"): sys.exit("Error: No such container")
+commit = open(f"{host}/commit").read().strip()
+if sys.argv[1] == "inspect":
+    form = sys.argv[sys.argv.index("--format") + 1]
+    for k, v in {'{{index .Config.Labels "org.opencontainers.image.revision"}}': commit, "{{.Config.WorkingDir}}": "/app", "{{.State.Status}}": "running",
+                 "{{.State.Running}}": "true", "{{.State.ExitCode}}": "0", "{{.State.OOMKilled}}": "false", "{{.State.FinishedAt}}": "0001-01-01T00:00:00Z"}.items():
+        form = form.replace(k, v)
+    print(form); sys.exit()
+assert sys.argv[1] == "logs" and {"--follow", "--timestamps"} <= set(sys.argv), sys.argv
+since = sys.argv[sys.argv.index("--since") + 1]
+with open(f"{host}/{name}") as f:
+    while True:
+        line = f.readline()
+        if not line: time.sleep(0.1); continue
+        if line[:30] >= since: print(line, end="", flush=True)

@@ -1,0 +1,5 @@
+after-suite	exit=0	./scripts/verify-m1.sh
+m0	exit=0	./scripts/verify-m0.sh test
+after-review	exit=0	./docs/security/m1-permission-review/check.sh
+independent-hashes	exit=0	shasum -a 256 -c docs/security/m1-permission-review/files.sha256
+recovery	exit=0	python3 docs/m1/remediation/verify-recovery.py

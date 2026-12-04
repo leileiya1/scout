@@ -1,0 +1,28 @@
+13 |   const draw=()=>hooks['ui.render'](host,{requestId:'aiops-m6',props:{placement:'dock'}},()=>{})
+14 |   function find(x:any,key:string):any{if(x.key===key)return x;for(const c of x.children||[])if(typeof c==='object'){const v=find(c,key);if(v)return v}}
+15 |   let press:Function
+16 |   if(surface==='pane'){find(draw(),verb==='kill'?'tab-Security':'tab-Diagnosis').onPress();press=find(draw(),verb).onPress}else press=()=>cmd(verb)
+17 |   time+=elapsed;await press();await press();for(const cb of wakes)cb()
+18 |   assert.match((await cmd('status')).text,/CANCELLED · R1 · samples=2/);assert.equal((await cmd('report')).text,'NO_VERIFIED_REPORT')
+              ^
+AssertionError: The input did not match the regular expression /CANCELLED \u00B7 R1 \u00B7 samples=2/. Input:
+
+'M6 COMPLETED · R1 · samples=2 · kill=false'
+
+ generatedMessage: true,
+     actual: "M6 COMPLETED · R1 · samples=2 · kill=false",
+   expected: /CANCELLED \u00B7 R1 \u00B7 samples=2/,
+   operator: "match",
+       code: "ERR_ASSERTION"
+
+      at /private/var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmpkqs2qv9d/mod/stop.ts:18:10
+
+Bun v1.3.14 (macOS arm64)
+Traceback (most recent call last):
+  File "/Users/sapiece/innovationProject/ai-ops-mod/tests/m7-fix/stop.test.py", line 8, in <module>
+    sp.run(['/usr/bin/sandbox-exec','-p','(version 1)(allow default)(deny network*)',shutil.which('bun'),m/'stop.ts'],check=True,env={'HOME':tmp,'PATH':'/usr/bin:/bin'})
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['/usr/bin/sandbox-exec', '-p', '(version 1)(allow default)(deny network*)', '/Users/sapiece/.bun/bin/bun', PosixPath('/var/folders/3w/7rslnljn2jx_fk8lx_l7x6740000gn/T/tmpkqs2qv9d/mod/stop.ts')]' returned non-zero exit status 1.

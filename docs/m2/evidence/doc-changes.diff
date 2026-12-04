@@ -1,0 +1,84 @@
+--- before/AGENTS.md
++++ after/AGENTS.md
+@@ -1,6 +1,6 @@
+ # 项目开发规则
+ 
+-正式基线：[安全架构与实施规范 v1.2](docs/AI_Ops_Mod_Security_Architecture_Codex_Spec_v1.2.md)。每次改动先读基线、阶段表、相关 ADR 和测试规范；冲突时不要自行放宽基线。当前已授权至 M1 离线安全核心。M2 及以后均须另行确认；M1 不注册真实执行工具，不连接服务器。先列改动和安全影响，完成本阶段验证后停下等确认。
++正式基线：[安全架构与实施规范 v1.2](docs/AI_Ops_Mod_Security_Architecture_Codex_Spec_v1.2.md)。每次改动先读基线、阶段表、相关 ADR 和测试规范；冲突时不要自行放宽基线。当前已授权至 M2 一次性隔离实验；只使用合成目标、专用临时密钥和本机一次性 Linux VM，不得将实验配置接入真实目标。M3 及以后均须另行确认；M1 不注册真实执行工具，不连接服务器。先列改动和安全影响，完成本阶段验证后停下等确认。
+ 
+ - §4.2 I-01/02/04/10：永无任意命令、脚本、sudo；只选固定 Action，双端生产永久只读，审批、配置、提示词和 Adapter 均不能覆盖。V1 全环境禁止 P4/P5，生产禁止 P3，P2 须逐次审批。
+ - I-03/05/06：模型只提议，不能授权；Adapter 只声明能力，只运行内置/人工审核、固定版本代码。无策略、异常、超时、权限或身份不明一律拒绝；不得用宿主默认放行代替策略。
+--- before/CHANGELOG.md
++++ after/CHANGELOG.md
+@@ -1,4 +1,7 @@
+ # 变更记录
++
++## 2026-12-02 · M2 SSH Gateway
++新增 Go 单请求 Gateway、固定传输描述和 TS 回包验证、ForceCommand 专用入口及一次性 Linux/SSH 验证。唯一动作是无采集的协议检查，未开放真实 Target。见 [M2 验收](docs/m2/README.md)。
+ 
+ ## 2026-12-02 · M1 权限审查整改
+ 预发布环境不再签发或执行 P3；撤销和停止记录实际事件时间、发起方和拒绝结果。保留单会话停止，新增仅可信宿主可用的同模块多会话紧急停止；未增加模型工具或远程权限。见[原审查的前后对照和恢复方法](docs/m1/remediation/README.md)。
+--- before/README.md
++++ after/README.md
+@@ -1,7 +1,8 @@
+ # AI Ops Mod
+ 
+-面向本地 Claude Code 的只读运维诊断 Mod。本仓库当前**已完成 M0 宿主核验和 M1 离线安全核心**；没有可用的服务器诊断功能。不要将探针安装到日常或生产环境。
++面向本地 Claude Code 的只读运维诊断 Mod。本仓库当前**已有 M0 宿主核验、M1 离线核心和 M2 一次性 SSH Gateway 实验实现**；没有可用的服务器诊断功能。不要将探针安装到日常或生产环境。
+ 
++- [M2 Gateway：实现、Linux 实测、适用边界与复现](docs/m2/README.md) · [Go 源码](gateway/m2/)
+ - [M1 权限审查整改结果与复现](docs/m1/remediation/README.md) · [整改前审查](docs/security/m1-permission-review/README.md)
+ - [M1 实现与适用范围](docs/m1/README.md) · [纯 TypeScript 核心](core/m1/session.ts)
+ - [M0 核验报告与下一阶段门槛](docs/m0/README.md)
+--- before/docs/protocol/README.md
++++ after/docs/protocol/README.md
+@@ -1,3 +1,5 @@
+ # 协议工作区（M0，无可执行实现）
+ 
++**M2 当前契约**：[单帧格式、拒绝语义和兼容边界](../m2/README.md)。下文为 M0 决策记录。
++
+ [ADR-004](../adr/004-protocol.md) 和基线 §9 是 M2 起点，不是已生效的 JSON Schema。M1 仅用内存中的合成请求；M2 才冻结协议版本、规范化、错误码与黄金样本。需要本地和远端分别拒绝未知 Action、未知或重复字段、超预算、跨 Target/Service、无映射路径和错误版本。超限/不完整响应不能伪装成完整证据。禁止远程命令字符串和 Shell 回退。
+--- before/docs/security/test-plan.md
++++ after/docs/security/test-plan.md
+@@ -1,6 +1,6 @@
+ # 测试规范与发布门槛
+ 
+-基线 §§4、5、6、18–20 是验收准绳。本页是测试合同，不是安全认证。**M0 与 [M1 离线子集](../m1/README.md) 已执行；M2–M7 均未执行。** P01–P04、D01、A01 的内存夹具结果与尚未验证的宿主/持久化/协议边界以 M1 报告为准。 不以 mock 证明 OS 权限、真实 Pane、SSH 或线上行为。
++基线 §§4、5、6、18–20 是验收准绳。本页是测试合同，不是安全认证。**M0 与 [M1 离线子集](../m1/README.md) 已执行；M2 的 SSH 隔离实验见[逐项验收与缺口](../m2/README.md)；M3–M7 均未执行。** P01–P04、D01、A01 的内存夹具结果与尚未验证的宿主/持久化/协议边界以 M1 报告为准。 不以 mock 证明 OS 权限、真实 Pane、SSH 或线上行为。
+ 
+ ## 环境与证据
+ 
+--- before/docs/architecture.md
++++ after/docs/architecture.md
+@@ -1,4 +1,6 @@
+ # 架构与差异评估 · M0
++
++**M2 更新**：[实验实现与验证边界](m2/README.md)。Go 固定入口负责远端授权；TS 描述符仅能构造环回实验目标和合成检查，不给模型 SSH 能力。下文 M0 能力表保留其历史适用范围。
+ 
+ 本文描述目标系统，不代表已经实现。唯一可运行内容是隔离的宿主兼容性探针。D=官方文档/本机声明，L=本机真实行为，T=仍需实验，G=必须有远端 Gateway，O=必须有操作系统/管理员控制，X=本版本不支持或基线禁止。标签可并列。具体签名、版本与限制见 [ADR-001](adr/001-mods.md)。
+ 
+--- before/docs/adr/README.md
++++ after/docs/adr/README.md
+@@ -1,16 +1,18 @@
+ # 决策索引
++
++[ADR-014：M2 单请求 SSH、固定账号与不可扩大授权的实验 Registry](014-m2-gateway.md)。
+ 
+ | 编号 | 决策 | 当前状态 |
+ |---|---|---|
+ | [001](001-mods.md) | Mods API 与入口 | 2.1.332 本机验证 |
+-| [002](002-gateway.md) | 远端语言与部署 | Go 一次性程序，待 M2 构建验证 |
+-| [003](003-forcecommand.md) | SSH 强制入口 | 待隔离 sshd 验证 |
+-| [004](004-protocol.md) | 有界结构化协议 | 待模拟器和 Gateway 双端验证 |
++| [002](002-gateway.md) | 远端语言与部署 | Linux ARM64 静态构建及隔离 VM 实测 |
++| [003](003-forcecommand.md) | SSH 强制入口 | 隔离 sshd + 受限登录程序已验证；不作生产模板 |
++| [004](004-protocol.md) | 有界结构化协议 | 握手子集已完成 Go / TS 双端验证 |
+ | [005](005-policy.md) | 显式授权、双端复核 | 本地离线核心已验证；真实执行未开放 |
+ | [006](006-production-readonly.md) | 生产只读 | M1 离线 |
+ | [009](009-data.md) | 数据分级与脱敏 | M1 离线 |
+ | [010](010-audit.md) | 审计与保留 | M1 内存 |
+ | [011](011-capability.md) | Capability 模型 | M1 固定注册表 |
+-| [012](012-budgets.md) | 预算与取消 | M1 协作式；远端未测 |
++| [012](012-budgets.md) | 预算与取消 | M1 协作式；M2 已测握手进程的上限、断线与恢复 |
+ 
+ 007 Adapter 审核、008 账户隔离、013 发布门槛仍预留。M0 原始 ADR 不覆盖，具体阶段状态见此索引。

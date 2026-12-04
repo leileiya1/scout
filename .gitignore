@@ -1,0 +1,4 @@
+.DS_Store
+# Session-generated host declarations may include local tool schemas.
+**/.claude-plugin/types/
+probes/m0/tsconfig.json
