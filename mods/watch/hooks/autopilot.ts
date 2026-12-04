@@ -2,13 +2,15 @@
 // be stopped, and a merged fix is followed until it runs on the server and the error stays away. Back if it does not.
 import type { EngineInterface } from 'claude-code'
 import type { Incident } from './incidents'
+import { brokeAfter } from './story'
 
 // Long enough to see it come and stop it; the notification says when.
 export const AUTO_MS = 10 * 60_000
 // A deployed fix that an hour of running has not undone counts as done; later news still counts.
 export const VERIFY_MS = 60 * 60_000
 
-export type Deploy = Readonly<{ state: 'waiting' | 'deployed' | 'verified' | 'regressed'; pr: number; commit: string | null; at: number }>
+// `isAuto`: it was merged without a press, which a bad end takes away (trust.ts).
+export type Deploy = Readonly<{ state: 'waiting' | 'deployed' | 'verified' | 'regressed'; pr: number; commit: string | null; at: number; isAuto?: boolean }>
 
 const isOpenSmall = (i: Incident) => i.status === 'pushed' && i.pr?.state === 'open' && i.verdict?.size === 'small' && !i.trouble && !i.undo
 
@@ -45,20 +47,21 @@ export async function followDeploys($: EngineInterface, all: Incident[], running
     const pr = i.pr
     if (pr?.state !== 'merged' || i.undo?.state === 'merged') continue
     if (!i.deploy || (i.deploy.pr !== pr.number && i.deploy.state !== 'regressed') || (i.deploy.state === 'regressed' && i.deploy.pr !== pr.number)) {
-      i.deploy = { state: 'waiting', pr: pr.number, commit: null, at: now }
+      i.deploy = { state: 'waiting', pr: pr.number, commit: null, at: now, isAuto: i.isAutoMerged }
       isChanged = true
     }
     if (i.deploy.state === 'waiting' && pr.mergedAs) {
       for (const place of i.places) {
         const commit = running.get(place)
         if (commit && (await holds($, pr.url, pr.mergedAs, commit, now))) {
-          i.deploy = { state: 'deployed', pr: pr.number, commit, at: now }
+          i.deploy = { state: 'deployed', pr: pr.number, commit, at: now, isAuto: i.isAutoMerged }
           isChanged = true
           break
         }
       }
     }
-    if (i.deploy.state === 'deployed' && now - i.deploy.at >= VERIFY_MS) {
+    // A new error where it went out is not a fix that held.
+    if (i.deploy.state === 'deployed' && now - i.deploy.at >= VERIFY_MS && brokeAfter(i, all).length === 0) {
       i.deploy = { ...i.deploy, state: 'verified' }
       isChanged = true
     }

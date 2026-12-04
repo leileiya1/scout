@@ -1,6 +1,8 @@
 // What the panel shows, worked out from the record. No drawing here.
 import type { Diff, Kind } from './actions'
+import type { Entry } from './audit'
 import type { Found } from './discover'
+import type { Probe } from './probe'
 import { sayForecast } from './disk'
 import { standing, type Incident } from './incidents'
 import type { Advice, Box as Sent } from './ask'
@@ -27,8 +29,11 @@ export type View = Readonly<{
   // What happened lately, the oldest first; and whether it may notify.
   events: readonly Event[]
   isQuiet: boolean
-  // Code folders whose small fixes merge by themselves.
+  // Code folders whose small fixes merge by themselves, and since when they were let go.
   autoMerge: readonly string[]
+  autoSince: Readonly<Record<string, number>>
+  // What was done, by whom; read only while its page is open.
+  audit: readonly Entry[]
   fixesPerHour: number
   model: string
   tab: Tab
@@ -59,6 +64,8 @@ export type View = Readonly<{
   known: readonly Known[]
   // On each server, what could be fixed and is not yet; and containers whose news is not notified.
   found: ReadonlyMap<string, readonly Found[]>
+  // A question asked of a server, by its name, and how far it got.
+  probes: ReadonlyMap<string, Probe>
   muted: readonly string[]
   // What happens in a few seconds unless it is taken back.
   pending: ReadonlyMap<number, Readonly<{ kind: Kind; left: number }>>
@@ -85,6 +92,7 @@ export type Act = Readonly<{
   // What was found on a server, by the name it would be watched under, or all of it ('*').
   adopt: (host: string, as: string) => unknown
   ignore: (id: number) => unknown
+  probe: (host: string, what: 'ask' | 'run' | 'send' | 'drop', question?: string) => unknown
   mute: (place: string) => unknown
   tests: () => void
   later: (id: number, kind: Kind) => unknown

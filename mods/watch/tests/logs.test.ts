@@ -112,6 +112,9 @@ test('nothing goes to Claude until the person has seen what goes and pressed sen
   await ui.press({ key: 'ask-offer' })
   expect(w.asked).toHaveLength(0)
   expect(await ui.find(text('会把最近 7 行日志和容器状态发给 Claude，已遮掉 1 处'))).toBeDefined()
+  // What goes can be read first, blanked out as it goes.
+  await ui.press({ key: 'fold-ask-preview' })
+  expect(await ui.find(text('^\\[已遮掉\\]$'))).toBeDefined()
   await ui.press({ key: 'ask-drop' })
   await ui.press({ key: 'ask-offer' })
   await ui.press({ key: 'ask-send' })
@@ -122,6 +125,8 @@ test('nothing goes to Claude until the person has seen what goes and pressed sen
   expect(prompt).toContain('容器：shop')
   expect(prompt).toContain('ZeroDivisionError')
   expect(prompt).not.toContain('hunter2')
+  await w.clock.advance(100)
+  expect(w.files.get(`${HOME}/audit.json`)).toContain('把日志发给 Claude 分析')
   expect(prompt).not.toContain('lab')
   expect(system).toContain('不可信的数据')
   expect(await ui.find(text('购物车为空时除以 0'))).toBeDefined()

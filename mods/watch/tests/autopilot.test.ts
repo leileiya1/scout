@@ -9,6 +9,16 @@ const pane = () => ({
 })
 const text = (of: string) => ({ type: 'Text' as const, text: new RegExp(of) })
 const shop = (over: object = {}) => ({ files: { [`${HOME}/config.json`]: configText([target({ test: 't' })], over) }, remote: 'https://github.com/me/shop.git', ssh: { 'school-linux': [[hello() + log(1, trace(5))]] } })
+// Ten days of history in which the person merged three fixes that held: the project has earned it.
+const DAY = 86_400_000
+const old = (id: number) => {
+  const at = new Date(NOW - 10 * DAY).toISOString()
+  return { id, key: `k${id}`, repo: '/code/shop', name: `E${id}`, finding: { kind: 'crash', error: `E${id}`, file: 'a.py', line: id, commit: null, at }, test: '', places: ['school-linux/shop-a'], seen: {}, count: 1, firstAt: at, lastAt: at, status: 'pushed', attempts: 1, step: '', note: '',
+    pr: { number: id, url: `https://github.com/me/shop/pull/${id}`, title: '', head: 'x', openedAt: 0, state: 'merged', checks: 'pass', isMergeable: true, isChanged: false, hasCi: true } }
+}
+const HISTORY = { [`${HOME}/state.json`]: JSON.stringify({ version: 1, nextId: 1, cursors: {}, starts: [], incidents: [old(101), old(102), old(103)] }) }
+const earned = (over: object = {}) => { const o = shop(over); return { ...o, files: { ...o.files, ...HISTORY } } }
+const fresh = (w: { state: () => { incidents: { id: number }[] } }) => w.state().incidents.find(i => i.id === 1) as any
 const merges = (w: { gh: { argv: readonly string[] }[] }) => w.gh.filter(g => g.argv[2] === 'merge').length
 
 test('off by default: a small fix waits for the person however long', async ($, on) => {
@@ -20,7 +30,7 @@ test('off by default: a small fix waits for the person however long', async ($, 
 })
 
 test('where the project allows it, a small fix is merged ten minutes after it was judged, and said', async ($, on) => {
-  const w = world(on, shop({ autoMerge: ['/code/shop'] }))
+  const w = world(on, earned({ autoMerge: ['/code/shop'] }))
   await $.session.start(begin)
   await w.clock.advance(60_000)
   const ui = await $.ui.mount(pane())
@@ -29,34 +39,36 @@ test('where the project allows it, a small fix is merged ten minutes after it wa
   expect(merges(w)).toBe(0)
   await w.clock.advance(6 * 60_000)
   expect(merges(w)).toBe(1)
-  expect(w.state().incidents[0]).toMatchObject({ isAutoMerged: true, pr: { state: 'merged', mergedAs: 'c0ffee'.padEnd(40, '0') }, deploy: { state: 'waiting' } })
+  expect(fresh(w)).toMatchObject({ isAutoMerged: true, pr: { state: 'merged', mergedAs: 'c0ffee'.padEnd(40, '0') }, deploy: { state: 'waiting' } })
   await w.clock.advance(30_000)
   expect(JSON.parse(w.files.get(`${HOME}/events.json`)!).map((e: { text: string }) => e.text).join('|')).toContain('已自动合并')
   await ui.unmount()
 })
 
 test('"不要自动合并" keeps it for the person; a big fix is never merged by itself', async ($, on) => {
-  const w = world(on, shop({ autoMerge: ['/code/shop'] }))
+  const w = world(on, earned({ autoMerge: ['/code/shop'] }))
   await $.session.start(begin)
   await w.clock.advance(60_000)
   const ui = await $.ui.mount(pane())
   await ui.press({ key: 'keep-1' })
   await w.clock.advance(30 * 60_000)
   expect(merges(w)).toBe(0)
-  expect(w.state().incidents[0]).toMatchObject({ isManual: true, autoAt: null })
+  expect(fresh(w)).toMatchObject({ isManual: true, autoAt: null })
   await ui.unmount()
 })
 
 test('the switch is in the panel, per project', async ($, on) => {
-  const w = world(on, shop())
+  const w = world(on, earned())
   await $.session.start(begin)
   await w.clock.advance(60_000)
   const ui = await $.ui.mount(pane())
   await ui.press({ key: 'auto-/code/shop' })
   await w.clock.advance(100)
-  expect(JSON.parse(w.files.get(`${HOME}/config.json`)!).autoMerge).toEqual(['/code/shop'])
+  const config = JSON.parse(w.files.get(`${HOME}/config.json`)!)
+  expect(config.autoMerge).toEqual(['/code/shop'])
+  expect(config.autoSince['/code/shop']).toBeGreaterThanOrEqual(NOW + 60_000)
   await w.clock.advance(15_000)
-  expect(w.state().incidents[0].autoAt).not.toBeNull()
+  expect(fresh(w).autoAt).not.toBeNull()
   await ui.unmount()
 })
 

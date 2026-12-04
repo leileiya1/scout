@@ -41,8 +41,11 @@ type Options = {
   // What GitHub answers, one after another; the last one stays.
   github?: object[]
   check?: string
-  // What the model answers $.model.complete, or null for no answer.
-  advice?: string | null
+  // What the model answers $.model.complete, or null for no answer; a list answers one call after another, the last
+  // one staying.
+  advice?: string | null | readonly string[]
+  // What each read-only check prints, by its name, when a server is asked a question.
+  probe?: Record<string, string>
   // What `docker restart` says over ssh, and how that ends; by default the name, as it does when it worked.
   restart?: readonly [string, number]
   // What `docker system df` says over ssh.
@@ -81,6 +84,7 @@ export function world(on: On, o: Options = {}) {
     seen.placed.push(e.placement)
     return { value: { isPlaced: true } }
   })
+  on('ui.panes', () => ({ value: [] }))
   on('command.register', (_$, e) => ({ value: { command: e.name } }))
   on('ui.toast', (_$, e) => {
     seen.toasts.push(e.text)
@@ -97,6 +101,7 @@ export function world(on: On, o: Options = {}) {
   on('model.complete', (_$, e) => {
     seen.asked.push({ model: e.model, prompt: e.prompt, system: String(e.system ?? '') })
     const usage = { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
+    if (Array.isArray(o.advice)) return { value: { isAnswered: true as const, text: o.advice[Math.min(seen.asked.length - 1, o.advice.length - 1)]!, usage } }
     if (o.advice === null) return { value: { isAnswered: false as const, reason: 'api-error' as const, status: 529, error: 'overloaded' as const, usage } }
     return { value: { isAnswered: true as const, text: o.advice ?? '{"cause":"购物车为空时除以 0","steps":["看 shop/cart.py 第 5 行","补一个空购物车的测试"],"urgency":"high","sure":true}', usage } }
   })
@@ -116,6 +121,8 @@ export function world(on: On, o: Options = {}) {
     if (a[0] === 'find') return done(o.clones ?? '')
     if (a[0] === 'ssh') {
       if (e.init?.stdin?.includes('org.opencontainers.image.source')) return done(o.discover ?? '')
+      const mark = /^echo '(=scout-\w+) /m.exec(e.init?.stdin ?? '')?.[1]
+      if (mark) return done([...e.init!.stdin!.matchAll(/^echo '=scout-\w+ ([\w-]+)'/gm)].map(m => `${mark} ${m[1]}\n${o.probe?.[m[1]!] ?? `${m[1]} 的输出，来自 10.0.0.5\n`}`).join(''))
       if (e.init?.stdin?.includes('uname')) return done(...(o.reach?.[a.at(-2)!] ?? ['Linux\ndocker\n', 0]))
       if (e.init?.stdin?.includes('docker system df')) return done(o.df ?? '')
       if (e.init?.stdin?.includes('docker restart')) {

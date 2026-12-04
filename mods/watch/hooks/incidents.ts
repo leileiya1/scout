@@ -54,6 +54,8 @@ export type Incident = {
   // When it was seen in the last day, for how it goes; and whether the person said to leave it alone.
   hits?: number[]
   isIgnored?: boolean
+  // When its pull request was seen merged, for what came after.
+  mergedAt?: number | null
 }
 export type Book = {
   version: 1
@@ -117,7 +119,7 @@ export function sendBack(i: Incident, opinion: string): boolean {
   return true
 }
 
-const UNFIXED = { title: '', branch: '', changes: [], proof: null, review: null, pr: null, verdict: null, undo: null, opinion: '', trouble: '', isAsked: false, isSeen: false, autoAt: null, isManual: false, isAutoMerged: false, deploy: null } satisfies Partial<Incident>
+const UNFIXED = { title: '', branch: '', changes: [], proof: null, review: null, pr: null, verdict: null, undo: null, opinion: '', trouble: '', isAsked: false, isSeen: false, autoAt: null, isManual: false, isAutoMerged: false, deploy: null, mergedAt: null } satisfies Partial<Incident>
 // Back to the start of the line, for the person's retry.
 export const startOver = (i: Incident) => Object.assign(i, UNFIXED, { status: 'waiting', attempts: 0, note: '' } satisfies Partial<Incident>)
 
@@ -135,6 +137,7 @@ export const canStartOver = (i: Incident) => i.status === 'failed' || i.status =
 
 export function updatePr(book: Book, i: Incident, pr: Pr, now: number) {
   i.pr = pr
+  if (pr.state === 'merged' && !i.mergedAt) i.mergedAt = now
   // Each time main moves GitHub works out anew whether it can be merged; what was judged holds meanwhile.
   if (pr.state === 'open') i.verdict = judge(i, book.incidents, now) ?? (pr.checks === 'pending' ? null : i.verdict)
 }

@@ -1,14 +1,15 @@
 import type { ElementTable, RenderElement } from 'claude-code'
 import type { Diff } from './actions'
 import { canStartOver, standing, titleOf, type Incident } from './incidents'
-import { isTestPath } from './judge'
+import { isTestPath, sureOf, whySmall } from './judge'
 import { USAGE } from './targets'
 import { countdownSvg, doneSvg, hitsSvg, lineSvg, PAINT, ringSvg, scoutSvg, spinnerSvg, stepsSvg, underSvg, type Line } from './art'
 import { drawFleet } from './fleet'
 import { ICON_COLOR, makeIcons } from './icons'
 import { INSET, LIT, ROW, SURFACE } from './look'
-import { drawSettings } from './settings'
-import { sayCause, sayWhere, trendOf } from './story'
+import { drawAudit, drawSettings } from './settings'
+import { brokeAfter, fixBehind, sayCause, sayWhere, span, trendOf } from './story'
+import { trustOf } from './trust'
 import { drawTimeline } from './timeline'
 import { drawWelcome } from './welcome'
 import { alarm, clock, groups, headline, hostsOf, isFresh, look, nameOf, partsOf, stepsOf, worries, type Act, type Tab, type View } from './view'
@@ -165,7 +166,9 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
       return <Box columnGap="sm" alignItems="center">{Doing(`约 ${minutes} 分钟后自动合并`)}{v.isLeader && quiet(`keep-${i.id}`, '不要自动合并', () => act.keep(i.id))}</Box>
     }
     const isSmall = i.pr?.state === 'open' && i.verdict?.size === 'small'
-    if (isSmall && v.isLeader && !v.autoMerge.includes(i.repo)) return quiet(`auto-${i.repo}`, `以后 ${nameOf(i.repo)} 的小问题自动合并`, () => act.auto(i.repo))
+    const trust = trustOf(i.repo, v.incidents, v, v.now)
+    if (isSmall && v.isLeader && trust.state === 'off') return quiet(`auto-${i.repo}`, `以后 ${nameOf(i.repo)} 的小问题自动合并`, () => act.auto(i.repo))
+    if (isSmall && (trust.state === 'learning' || trust.state === 'paused')) return <Box columnGap="xs" alignItems="center">{Glyph(trust.state === 'paused' ? 'alert' : 'wait', trust.state === 'paused' ? ICON_COLOR.warn : ICON_COLOR.dim)}<Text size="footnote" dimColor={trust.state === 'learning'} color={trust.state === 'paused' ? 'warning' : undefined}>{trust.says}</Text></Box>
     if (i.pr?.state !== 'merged' || !d) return null
     if (d.state === 'waiting') return Doing(i.pr.mergedAs ? '已合并，等新版本上线（看镜像里的提交号）' : '已合并')
     if (d.state === 'deployed') return Doing(`新版本已上线（${d.commit?.slice(0, 7)}），观察中，约 ${Math.max(1, Math.ceil((d.at + 3_600_000 - v.now) / 60_000))} 分钟后确认`)
@@ -201,6 +204,43 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     )
   }
 
+  // Why it may go in without a long look, and how sure the checks make it.
+  const SURE = { high: ['把握高', ICON_COLOR.ok], medium: ['把握中等', ICON_COLOR.warn], low: ['把握低', ICON_COLOR.no] } as const
+  const Why = (i: Incident) => {
+    if (i.pr?.state !== 'open' || !i.verdict) return null
+    const [label, color] = SURE[sureOf(i)]
+    return (
+      <Box columnGap="sm" alignItems="flex-start" width="100%">
+        {Svg ? Chip(label, color) : <Text size="footnote" weight="semibold">{label}</Text>}
+        {i.verdict.size === 'small' && <Box flexGrow={1} width={0} minWidth={0}><Text size="footnote" dimColor>算小问题：{whySmall(i).join(' · ')}</Text></Box>}
+      </Box>
+    )
+  }
+
+  // A fix that went out where a new error came soon after: likely the cause, and one press takes it back.
+  const Rollback = (i: Incident) => {
+    const fix = fixBehind(i, v.incidents)
+    const broke = fix ? [] : brokeAfter(i, v.incidents)
+    const target = fix ?? (broke.length > 0 ? i : null)
+    if (!target?.pr || !target.deploy) return null
+    const says = fix
+      ? `可能是修复「${titleOf(fix)}」#${fix.pr!.number} 引起的：它上线后 ${span(Math.max(0, Date.parse(i.firstAt) - fix.deploy!.at))}，这里开始出现这个错误`
+      : `这个修复上线后，同一处出现了新错误「${titleOf(broke[0]!)}」${broke.length > 1 ? ` 等 ${broke.length} 个` : ''}，可能是它引起的`
+    const doing = v.busy.get(target.id)
+    return (
+      <Box flexDirection="column" rowGap="xs" width="100%" {...INSET} paddingX="sm" paddingY="xs">
+        <Box columnGap="xs" alignItems="flex-start" width="100%">{Glyph('alert', ICON_COLOR.warn)}<Box flexGrow={1} width={0} minWidth={0}><Text size="footnote" color="warning">{says}</Text></Box></Box>
+        {doing ? Doing(doing) : v.pending.has(target.id) ? Pending(target) : v.isLeader && (
+          <Box columnGap="sm" alignItems="center">
+            {button(`rollback-${target.id}`, `撤回修复 #${target.pr.number}`, () => act.later(target.id, 'undo'), 'primary')}
+            {fix ? quiet(`see-${fix.id}`, '看那个修复', () => act.open(fix.id)) : quiet(`see-${broke[0]!.id}`, '看新错误', () => act.open(broke[0]!.id))}
+          </Box>
+        )}
+        {v.said.has(target.id) && <Text size="footnote" color="warning">{v.said.get(target.id)}</Text>}
+      </Box>
+    )
+  }
+
   const Details = (i: Incident) => {
     const trouble = v.said.get(i.id) ?? i.trouble
     const isBig = i.pr?.state === 'open' && i.verdict?.size === 'big'
@@ -210,9 +250,11 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
       <Box flexDirection="column" rowGap="sm" width="100%">
         {Svg && <Svg source={stepsSvg(stepsOf(i), 300, true)} width={300} height={32} alt={look(i).says} />}
         {Story(i)}
+        {Rollback(i)}
         {i.note !== '' && Fold(`note-${i.id}`, i.note)}
         {isBig && reasons.length > 0 && <Text size="footnote" color="warning">{reasons.join('；')}</Text>}
         {Checks(i)}
+        {Why(i)}
         {Pilot(i)}
         {Changes(i, v.diff)}
         {i.opinion !== '' && <Text dimColor size="footnote">你的意见：{i.opinion}</Text>}
@@ -301,7 +343,7 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
   const Name = () => <Box columnGap="sm" alignItems="center">{Svg && <Svg source={scoutSvg(v.machines.some(m => m.isUp), null, 24, v.now)} width={24} height={24} alt="" />}<Text size="heading" weight="bold">Scout</Text></Box>
   // Only one window acts at a time; any other can take that over.
   const Claim = () => !v.isLeader && v.machines.length + v.incidents.length > 0 && (v.isClaiming ? Doing('正在接管') : button('claim', '在这里操作', act.claim))
-  const page: Child[] = v.tab === 'todo' ? Todo().flat() : v.tab === 'done' ? Done() : v.tab === 'events' ? drawTimeline(ui, Svg, v, act) : drawFleet(ui, Svg, v, isRoomy ? columns - 24 : columns, act, Begin)
+  const page: Child[] = v.folds.has('audit') ? drawAudit(ui, Svg, v, act) : v.tab === 'todo' ? Todo().flat() : v.tab === 'done' ? Done() : v.tab === 'events' ? drawTimeline(ui, Svg, v, act) : drawFleet(ui, Svg, v, isRoomy ? columns - 24 : columns, act, Begin)
   const top = (
     <Box columnGap="sm" alignItems="center" width="100%">
       {Name()}

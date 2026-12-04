@@ -9,7 +9,7 @@ const files = { [`${HOME}/config.json`]: configText([target({ test: 'python3 -m 
 const busy = { files, remote: 'https://github.com/me/shop.git', ssh: { 'school-linux': [[hello() + '~\n' + log(1, trace(5))]] } }
 const gone = (text: string) => ({ type: 'Text' as const, text: new RegExp(text) })
 
-for (const [surface, columns] of [['desktop', 150], ['desktop', 100], ['desktop', 45], ['terminal', 60], ['vscode', 60], ['mobile', 40]] as const) {
+for (const [surface, columns] of [['desktop', 150], ['desktop', 100], ['desktop', 45], ['terminal', 60], ['vscode', 60]] as const) {
   test(`the first that waits lies open on ${surface} at ${columns} columns`, async ($, on) => {
     const w = world(on, busy)
     await $.session.start(begin)

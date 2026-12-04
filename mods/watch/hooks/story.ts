@@ -38,6 +38,19 @@ export function trendOf(i: Pick<Incident, 'hits' | 'lastAt'>, now: number): Tren
   return { hour, before, perHour, says, isRising }
 }
 
+// A merged fix of Scout's that went out where this error was seen, shortly before it was first seen: maybe its cause.
+const AFTER_MS = 2 * HOUR
+export function fixBehind(i: Incident, all: readonly Incident[]): Incident | null {
+  const first = Date.parse(i.firstAt)
+  return all.find(f => {
+    const d = f.deploy
+    return f !== i && f.pr?.state === 'merged' && f.undo?.state !== 'merged' && (d?.state === 'deployed' || d?.state === 'verified') &&
+      f.places.some(p => i.places.includes(p)) && first >= d.at - MINUTE && first - d.at < AFTER_MS
+  }) ?? null
+}
+// The other way round: new errors that came where a fix went out, soon after.
+export const brokeAfter = (f: Incident, all: readonly Incident[]) => all.filter(i => fixBehind(i, all) === f)
+
 // Where: the containers it was seen in, and on how many servers.
 export function sayWhere(i: Pick<Incident, 'places'>): string {
   const boxes = [...new Set(i.places.map(p => p.split('/')[1]))]

@@ -2,12 +2,14 @@ import type { EngineInterface, Register } from 'claude-code'
 import { askAll, close, diffOf, DOING, DONE, fetchDiff, merge, undo, type Kind } from './actions'
 import { readText, reported, unconnected, writeText } from './around'
 import { adviceOf, askClaude, dropAdvice, offer } from './ask'
+import { audit, auditOf, changed, type Who } from './audit'
 import { answer } from './commands'
 import { createHistory, readHistory, readUse } from './disk'
-import { createJournal, readEvents, tellAloud } from './events'
-import { reach } from './connect'
+import { createJournal, readEvents, tell, tellAloud } from './events'
+import { adopt, connect, disconnect, link, type Hosts } from './hosts'
 import { sendDigest } from './digest'
-import { clone, discover, forget, foundOf } from './discover'
+import { discover, foundOf } from './discover'
+import { dropProbe, plan, probesOf, run as runProbe, send as sendProbe } from './probe'
 import { fix } from './fix'
 import { canStartOver, emptyBook, ignore, keepPr, openBook, record, retry, sendBack, standing, startOver, takeNext, titleOf, type Book, type Incident } from './incidents'
 import { createReader } from './log'
@@ -17,7 +19,9 @@ import { cancelRestart, drainNotes, jobOf, restartLater } from './restart'
 import { changeLogs, closeLogs, freshen, logsOf, readLogs } from './logs'
 import { createSampler, type Stats } from './metrics'
 import { drawGlance, drawPanel } from './panel'
-import { describe, groups, openedOf, type Machine, type Tab, type View } from './view'
+import { drawBand, drawPhone } from './phone'
+import { describe, groups, openedOf, type Act, type Machine, type Tab, type View } from './view'
+import { earned, toggleAuto } from './trust'
 import { allHosts, idOf, parseConfig, sshArgv, watchScript, type Config, type Target } from './targets'
 
 const PANE = 'aiops-watch'
@@ -173,13 +177,6 @@ async function reconcile($: EngineInterface) {
   await save($)
 }
 
-// Only when there is something for the person to do.
-function tell($: EngineInterface, i: Incident) {
-  if (standing(i) !== 'yours') return
-  const says = i.trouble ? '没有按意见改成，PR 保持原样' : i.status === 'failed' ? '没能修好，需要你处理' : i.status === 'analysed' ? '分析完成，看建议' : i.verdict?.size === 'small' ? '已修好，是小问题，等你合并' : '已修好，等你看过再合并'
-  $.ui.toast(`Scout：${titleOf(i)} ${says}`)
-}
-
 async function askGitHub($: EngineInterface) {
   if (isAsking) return
   isAsking = true
@@ -191,11 +188,11 @@ async function askGitHub($: EngineInterface) {
 // Merges what the person let go by itself, and follows merged fixes to the servers.
 async function autopilot($: EngineInterface) {
   const now = await $.clock.now()
-  for (const i of autoMerges(book.incidents, config?.autoMerge ?? [], now)) {
+  for (const i of autoMerges(book.incidents, earned(config, book.incidents, now), now)) {
     if (busy.has(i.id) || pending.has(i.id)) continue
     // Tried once: what stops it (CI, a conflict, a new commit) is the person's to look at.
     Object.assign(i, { autoAt: null, isManual: true, isAutoMerged: true })
-    void perform($, i.id, 'merge')
+    void perform($, i.id, 'merge', 'scout')
   }
   if (await followDeploys($, book.incidents, runningOf(servers), now)) await save($)
   if (config && allHosts(config).length > 0) await sendDigest($, home, journal.events(), book.incidents, now, config.isQuiet || config.isPaused)
@@ -205,6 +202,7 @@ async function work($: EngineInterface) {
   if (isFixing || !config || config.isPaused) return
   const incident = takeNext(book, await $.clock.now(), config.fixesPerHour)
   if (!incident) return
+  audit('claude', `开始修复 #${incident.id}`, titleOf(incident), incident.opinion ? `按你的意见重改：${incident.opinion}` : `${incident.places.join('、')}，模型 ${config.model}`)
   isFixing = true
   try {
     await save($)
@@ -216,6 +214,7 @@ async function work($: EngineInterface) {
     else if (result.status === 'pushed') Object.assign(incident, result, { step: '', isAsked: false, opinion: '', trouble: '' })
     else keepPr(incident, `没有按意见改成：${result.note}`)
     tell($, incident)
+    audit('claude', incident.pr ? `修好了，开了 PR #${incident.pr.number}` : incident.status === 'pushed' ? '修好了，推送了分支' : incident.status === 'analysed' ? '分析完了，不是代码问题' : '没修好', titleOf(incident), incident.trouble || incident.note)
   } catch {
     retry(incident)
   } finally {
@@ -328,9 +327,10 @@ async function look($: EngineInterface): Promise<View> {
     diff: diffOf(b.incidents.find(i => i.id === opened)?.pr),
     problem: problem || (c ? '' : '~/.aiops-watch/config.json 格式不对'),
     isPaused: c?.isPaused ?? false,
-    incidents: b.incidents, isQuiet: c?.isQuiet ?? false, autoMerge: c?.autoMerge ?? [], fixesPerHour: c?.fixesPerHour ?? 5, model: c?.model ?? 'sonnet',
+    incidents: b.incidents, isQuiet: c?.isQuiet ?? false, autoMerge: c?.autoMerge ?? [], autoSince: c?.autoSince ?? {}, fixesPerHour: c?.fixesPerHour ?? 5, model: c?.model ?? 'sonnet',
     events: isLeader ? journal.events() : readEvents(await readText($, `${home}/events.json`), now),
     machines, known: await unconnected($, machines.map(m => m.host), c?.resting ?? []), muted: c?.muted ?? [],
+    audit: await auditOf($, home, folds.has('audit')), probes: probesOf(),
     found: new Map(machines.map(m => [m.host, foundOf(m.host).filter(f => !m.boxes.some(b => b.name === f.as))])),
   }
 }
@@ -360,13 +360,14 @@ function takeBack(id: number) {
   pending.delete(id)
 }
 
-async function perform($: EngineInterface, id: number, kind: Kind) {
+async function perform($: EngineInterface, id: number, kind: Kind, who: Who = 'you') {
   const incident = isLeader && book.incidents.find(i => i.id === id)
   if (!incident || incident.status !== 'pushed' || busy.has(id)) return
   busy.set(id, DOING[kind])
   $.ui.invalidate('ui.render')
   try {
     const trouble = kind === 'merge' ? await merge($, book, incident) : kind === 'close' ? await close($, book, incident) : await undo($, book, incident)
+    audit(who, `${{ merge: '合并', close: '关闭', undo: '撤销合并' }[kind]} PR #${incident.pr?.number}${trouble ? '，没有成功' : ''}`, titleOf(incident), trouble ?? (kind === 'undo' && incident.undo ? `撤销用的 PR #${incident.undo.number}` : ''))
     if (trouble) said.set(id, trouble)
     // On to the next one that waits; this one is under 已完成 now.
     else if (tab !== 'done' && kind !== 'undo') chosen = 'first'
@@ -383,51 +384,16 @@ async function perform($: EngineInterface, id: number, kind: Kind) {
 async function change($: EngineInterface, next: (c: Config) => Config) {
   const current = parseConfig(await readText($, `${home}/config.json`))
   if (!current) return
-  await writeText($, home, 'config.json', JSON.stringify(next(current), null, 2) + '\n')
+  const after = next(current)
+  for (const what of changed(current, after)) audit('you', what)
+  await writeText($, home, 'config.json', JSON.stringify(after, null, 2) + '\n')
   await begin($)
   if (isLeader) await reconcile($)
   $.ui.invalidate('ui.render')
 }
 
-// The person picks which of their servers to look at; from then on it connects by itself.
-async function connect($: EngineInterface, host: string) {
-  if (notes.get(host) === '正在连接…') return
-  notes.set(host, '正在连接…')
-  $.ui.invalidate('ui.render')
-  const trouble = await reach($, host)
-  if (trouble) notes.set(host, trouble.says)
-  else notes.delete(host)
-  if (trouble && !trouble.isUp) return $.ui.invalidate('ui.render')
-  openMachines.add(host)
-  forget(host)
-  await change($, c => ({ ...c, hosts: [...c.hosts.filter(h => h !== host), host], resting: c.resting.filter(h => h !== host) }))
-}
-
-// Until the person connects it again. Which containers to fix there is kept, and so is where their logs were read to.
-const disconnect = ($: EngineInterface, host: string) => change($, c => ({ ...c, hosts: c.hosts.filter(h => h !== host), resting: [...c.resting.filter(h => h !== host), ...(c.targets.some(t => t.host === host) ? [host] : [])] }))
-
-// "folder" or "folder -- test command": from here on this container's errors are fixed too.
-async function link($: EngineInterface, host: string, box: string, text: string) {
-  const id = `${host}/${box}`
-  const [folder = '', ...test] = text.replaceAll('"', '').split(' -- ')
-  notes.set(id, '正在检查…')
-  $.ui.invalidate('ui.render')
-  notes.set(id, await command($, `add ${host} ${box} "${folder.trim()}"${test.length > 0 ? ` -- ${test.join(' -- ').trim()}` : ''}`))
-  $.ui.invalidate('ui.render')
-}
-
-// What was found on a server, linked to its code on this Mac; where there is none, that is downloaded first.
-async function adopt($: EngineInterface, host: string, as: string) {
-  for (const f of foundOf(host).filter(x => as === '*' || x.as === as)) {
-    const id = `${host}/${f.as}`
-    if (notes.get(id)?.startsWith('正在')) continue
-    notes.set(id, f.folder ? '正在检查…' : '正在下载代码…')
-    $.ui.invalidate('ui.render')
-    const folder = f.folder ?? (await clone($, `${home}/repos`, f.slug))
-    notes.set(id, typeof folder === 'string' ? await command($, `add ${host} ${f.kind === 'service' ? `service:${f.ref}` : f.ref} "${folder}"`) : folder.error)
-    $.ui.invalidate('ui.render')
-  }
-}
+// What the servers list does, with this window's notes and writes.
+const hostsOf = ($: EngineInterface): Hosts => ({ home, notes, openMachines, change: next => change($, next), add: args => command($, `add ${args}`) })
 
 const setPaused = ($: EngineInterface, isPaused: boolean | null) => change($, c => ({ ...c, isPaused: isPaused ?? !c.isPaused }))
 
@@ -435,6 +401,7 @@ async function again($: EngineInterface, id: number): Promise<boolean> {
   const incident = isLeader && book.incidents.find(i => i.id === id)
   if (!incident || busy.has(id) || !canStartOver(incident)) return false
   startOver(incident)
+  audit('you', '重新处理', titleOf(incident))
   incident.isAsked = true
   said.delete(id)
   await save($)
@@ -448,6 +415,7 @@ async function command($: EngineInterface, args: string): Promise<string> {
   return answer($, args, current, home.replace(/\/[^/]*$/, ''), {
     status: async () => describe(await look($)),
     write: async next => {
+      for (const what of current ? changed(current, next) : []) audit('you', what)
       await writeText($, home, 'config.json', JSON.stringify(next, null, 2) + '\n')
       await begin($)
       if (isLeader) await reconcile($)
@@ -499,7 +467,7 @@ export const register: Register = on => {
     // Takes what was just changed, so a change and its drawing fit on one line.
     const redraw = (_changed?: unknown) => { $.ui.invalidate('ui.render') }
     const flip = (open: Set<string>, key: string) => redraw(open.delete(key) || open.add(key))
-    return drawPanel(ui, Svg, v, e.props.bodyColumns, {
+    const act: Act = {
       tab: async next => {
         turnedAt = await $.clock.now()
         tab = next
@@ -507,12 +475,7 @@ export const register: Register = on => {
         isWriting = false
         redraw()
       },
-      project: repo => {
-        project = repo
-        chosen = 'first'
-        isWriting = false
-        redraw()
-      },
+      project: repo => redraw(([project, chosen, isWriting] = [repo, 'first', false])),
       open: id => {
         const isOver = v.incidents.some(i => i.id === id && standing(i) === 'over')
         chosen = v.opened === id && (v.tab === 'todo' || v.tab === 'done') ? null : id
@@ -546,12 +509,14 @@ export const register: Register = on => {
         dropAdvice()
         redraw()
       },
-      connect: host => connect($, host),
-      disconnect: host => disconnect($, host),
-      link: (host, box, text) => link($, host, box, text),
-      adopt: (host, as) => adopt($, host, as),
+      connect: host => connect($, hostsOf($), host),
+      disconnect: host => disconnect(hostsOf($), host),
+      link: (host, box, text) => link($, hostsOf($), host, box, text),
+      adopt: (host, as) => adopt($, hostsOf($), host, as),
+      // Only the checks Claude named that are on the fixed list, each on a press of the person's.
+      probe: (host, what, question) => what === 'ask' ? plan($, v.model, host, v.machines.find(m => m.host === host), question ?? '') : what === 'run' ? runProbe($, host) : what === 'send' ? sendProbe($, v.model, host, v.machines.find(m => m.host === host)) : redraw(dropProbe(host)),
       // Counted and left alone from now on, or taken up again.
-      ignore: async id => redraw(isLeader && book.incidents.some(i => i.id === id && ignore(i)) && (await save($), void work($))),
+      ignore: async id => redraw(isLeader && book.incidents.some(i => i.id === id && ignore(i) && (audit('you', i.isIgnored ? '设为不用管' : '恢复处理', titleOf(i)), true)) && (await save($), void work($))),
       mute: place => change($, c => ({ ...c, muted: c.muted.includes(place) ? c.muted.filter(p => p !== place) : [...c.muted, place] })),
       tests: () => redraw(areTestsShown = !areTestsShown),
       later: (id, kind) => later($, id, kind),
@@ -560,6 +525,7 @@ export const register: Register = on => {
       opinion: async (id, text) => {
         const incident = isLeader && !busy.has(id) && !pending.has(id) && book.incidents.find(i => i.id === id)
         if (!incident || !sendBack(incident, text)) return
+        audit('you', '打回重改', titleOf(incident), text)
         isWriting = false
         said.delete(id)
         await save($)
@@ -577,14 +543,21 @@ export const register: Register = on => {
       pause: () => setPaused($, null),
       keep: async id => {
         const i = isLeader && book.incidents.find(x => x.id === id)
-        if (i) Object.assign(i, { autoAt: null, isManual: true })
+        if (i) audit('you', '不要自动合并', titleOf(Object.assign(i, { autoAt: null, isManual: true })))
         redraw(await save($))
       },
       set: patch => change($, c => ({ ...c, ...patch })),
-      auto: repo => change($, c => ({ ...c, autoMerge: c.autoMerge.includes(repo) ? c.autoMerge.filter(r => r !== repo) : [...c.autoMerge, repo] })),
+      auto: async repo => change($, toggleAuto(repo, await $.clock.now())),
       quiet: () => change($, c => ({ ...c, isQuiet: !c.isQuiet })),
       claim: () => claim($),
-    })
+    }
+    return e.surface === 'mobile' ? drawPhone(ui, v, act) : drawPanel(ui, Svg, v, e.props.bodyColumns, act)
+  })
+
+  // In any session, while something waits for the person and the panel is not in sight.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (home === '' || e.plugin !== PANE || e.props.hasSurvey || (await $.ui.panes()).some(p => p.id === PANE && p.isShown && p.isPlaced)) return next(e)
+    return drawBand($.ui.resolve(e), await look($), () => $.ui.open({ id: PANE, title: 'Scout' }), () => $.ui.invalidate('ui.render')) ?? next(e)
   })
 
   on('command.run', { command: 'scout' }, async ($, e) => {

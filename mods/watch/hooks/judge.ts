@@ -20,6 +20,21 @@ const SENSITIVE: readonly [RegExp, string][] = [
   [/(^|\/)(Dockerfile|Makefile|Procfile)|compose[^/]*\.ya?ml$|(^|\/)(deploy|k8s|helm|terraform|infra)\/|\.env|(^|\/)(conf|config|settings)[/.]/i, '部署或配置'],
 ]
 
+// Why a small one may be merged without a long look: each thing that holds, in a few words.
+export function whySmall(i: Incident): string[] {
+  const code = i.changes.filter(c => !c.isTest)
+  const lines = code.reduce((n, c) => n + c.added + c.removed, 0)
+  return [`只改了 ${code.length} 个文件 ${lines} 行`, '没碰登录、支付、数据库、依赖和配置', '新测试修复前失败、修复后通过', '第二个 Claude 审查没意见', 'CI 通过']
+}
+
+// How sure the checks make it, in a word: all of them held and it is tiny, all held, or something did not.
+export function sureOf(i: Incident): 'high' | 'medium' | 'low' {
+  const code = i.changes.filter(c => !c.isTest)
+  const lines = code.reduce((n, c) => n + c.added + c.removed, 0)
+  if (i.proof !== 'proven' || !i.review?.isOk || i.pr?.checks !== 'pass' || code.length === 0) return 'low'
+  return code.length === 1 && lines <= 10 ? 'high' : 'medium'
+}
+
 // Null while GitHub is still deciding. Anything missing or unsure counts as big.
 export function judge(i: Incident, all: readonly Incident[], now: number): Verdict | null {
   const { pr } = i

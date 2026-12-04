@@ -3,9 +3,9 @@
 // days in a file of its own, so another window and the next start see the same; said aloud only when it matters.
 import type { EngineInterface } from 'claude-code'
 import { sayForecast } from './disk'
-import { titleOf, type Incident } from './incidents'
+import { standing, titleOf, type Incident } from './incidents'
 import { isHandled } from './restart'
-import { sayCause } from './story'
+import { fixBehind, sayCause } from './story'
 import type { Stats } from './metrics'
 import type { Machine } from './view'
 
@@ -131,7 +131,8 @@ export function createJournal(saved: Event[]) {
       if (was.get(i.id) === stage) continue
       const [host = '', box = ''] = (i.places[0] ?? '').split('/')
       const [level, says] = SAYS[stage]!
-      const cause = stage === 'found' ? sayCause(i, events) : ''
+      const fix = stage === 'found' ? fixBehind(i, all) : null
+      const cause = stage === 'found' ? [sayCause(i, events), fix?.pr ? `可能是修复 #${fix.pr.number} 上线引起的` : ''].filter(Boolean).join('，') : ''
       add(out, now, level, host, box, `${titleOf(i)}：${says}${cause ? `，${cause}` : ''}${i.pr && (stage === 'pr' || stage === 'merged' || stage === 'automerged') ? ` #${i.pr.number}` : ''}`, i.id)
     }
   }
@@ -149,6 +150,13 @@ export function createJournal(saved: Event[]) {
       return out
     },
   }
+}
+
+// Only when there is something for the person to do, and only in the window they look at.
+export function tell($: EngineInterface, i: Incident) {
+  if (standing(i) !== 'yours') return
+  const says = i.trouble ? '没有按意见改成，PR 保持原样' : i.status === 'failed' ? '没能修好，需要你处理' : i.status === 'analysed' ? '分析完成，看建议' : i.verdict?.size === 'small' ? '已修好，是小问题，等你合并' : '已修好，等你看过再合并'
+  $.ui.toast(`Scout：${titleOf(i)} ${says}`)
 }
 
 // --- said aloud ---

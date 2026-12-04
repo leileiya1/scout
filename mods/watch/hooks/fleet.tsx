@@ -7,6 +7,7 @@ import { ICON_COLOR, makeIcons } from './icons'
 import { INSET, LIT, ROW, SURFACE } from './look'
 import { gb, sayForecast, useOf } from './disk'
 import { timeOf, type Logs } from './logs'
+import { CHECKS } from './probe'
 import { RESTART_MS } from './restart'
 import { isFresh, nameOf, statusText, worries, type Act, type Machine, type View } from './view'
 
@@ -182,6 +183,12 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     if (a.state === 'offered') return (
       <Box flexDirection="column" rowGap="xs" width="100%" {...INSET} paddingX="sm" paddingY="xs" marginTop="xs">
         <Text size="footnote">会把最近 {a.lines} 行日志和容器状态发给 Claude{a.hidden > 0 ? `，已遮掉 ${a.hidden} 处像密码、密钥、邮箱或 IP 的内容` : ''}。服务器名不发。</Text>
+        {Disclosure('fold-ask-preview', v.folds.has('ask-preview'), '看看要发的内容', () => act.fold('ask-preview'), true)}
+        {v.folds.has('ask-preview') && (
+          <Box flexDirection="column" width="100%" paddingX="xs">
+            {a.sent.split('\n').map(line => <Text mono size="caption">{line.split(/(\[已遮掉\]|\[IP\]|\[邮箱\])/).map((part, n) => (n % 2 ? <Text color="warning" weight="semibold">{part}</Text> : part)) || ' '}</Text>)}
+          </Box>
+        )}
         <Box columnGap="sm" alignItems="center"><Button key="ask-send" label="发送" variant="primary" onPress={() => { void act.ask('send') }} /><Button key="ask-drop" label="取消" plain dimColor onPress={() => { void act.ask('drop') }} /></Box>
       </Box>
     )
@@ -200,6 +207,61 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
           ...a.steps.map((step, n) => <Box columnGap="xs" width="100%"><Text dimColor tabular>{n + 1}.</Text><Box flexGrow={1} width={0} minWidth={0}><Text size="footnote">{step}</Text></Box></Box>),
           <Text dimColor size="caption">{a.isSure ? '' : '没有把握，仅供参考。'}根据最近 {a.lines} 行日志，Claude 也会看错，动手前先确认。</Text>,
         ]}
+      </Box>
+    )
+  }
+
+  // A question for the whole server: Claude picks from fixed read-only checks; each step waits for a press.
+  const Ask = (m: Machine) => {
+    const p = v.probes.get(m.host)
+    const key = (what: string) => `probe-${what}-${m.host}`
+    const Head = (says: string, aside?: RenderElement | false) => (
+      <Box columnGap="sm" alignItems="center" width="100%">
+        {Svg && <Svg source={tileSvg('brain', 20)} width={20} height={20} alt="" />}
+        <Box flexGrow={1} width={0} minWidth={0}><Text size="footnote" weight="semibold">{says}</Text></Box>
+        {aside}
+      </Box>
+    )
+    const drop = (label = '取消') => <Button key={key('drop')} label={label} plain dimColor onPress={() => { void act.probe(m.host, 'drop') }} />
+    const waiting = (says: string) => <Box columnGap="sm" alignItems="center">{Busy()}<Text dimColor size="footnote">{says}</Text></Box>
+    const body = !p
+      ? [
+        <Input key={key('ask')} placeholder="问问这台服务器，比如：最近为什么变慢？" submitLabel="问" onSubmit={text => { if (text.trim()) void act.probe(m.host, 'ask', text) }} />,
+        <Text dimColor size="caption">Claude 只能从 {Object.keys(CHECKS).length} 项固定的只读检查里挑，不会执行别的命令。服务器名不发</Text>,
+      ]
+      : [
+        <Text size="footnote">“{p.question}”</Text>,
+        p.state === 'planning' && waiting('Claude 在挑要看哪几项…'),
+        p.state === 'planned' && [
+          <Text size="footnote">Claude 想看这几项，都是只读的：{p.checks.map(id => CHECKS[id]!.says).join('、')}</Text>,
+          p.why && <Text dimColor size="caption">{p.why}</Text>,
+          <Box columnGap="sm" alignItems="center"><Button key={key('run')} label="运行这几项" variant="primary" onPress={() => { void act.probe(m.host, 'run') }} />{drop()}</Box>,
+        ],
+        p.state === 'running' && waiting('正在服务器上运行…'),
+        (p.state === 'ran' || p.state === 'asking' || (p.state === 'failed' && p.outputs.length > 0)) && p.outputs.map(o => {
+          const fold = `probe-${m.host}-${o.id}`
+          return [
+            Disclosure(`fold-${fold}`, v.folds.has(fold), `${o.says} · ${o.text.split('\n').length} 行`, () => act.fold(fold), true),
+            v.folds.has(fold) && <Box flexDirection="column" width="100%" paddingX="xs">{o.text.split('\n').slice(-60).map(line => <Text mono size="caption">{line.split(/(\[已遮掉\]|\[IP\]|\[邮箱\])/).map((part, n) => (n % 2 ? <Text color="warning" weight="semibold">{part}</Text> : part))}</Text>)}</Box>,
+          ]
+        }),
+        p.state === 'ran' && [
+          <Text size="footnote">会把你的问题、整机数字和这些结果发给 Claude{p.hidden > 0 ? `，已遮掉 ${p.hidden} 处像密码、密钥、邮箱或 IP 的内容` : ''}。服务器名不发。</Text>,
+          <Box columnGap="sm" alignItems="center"><Button key={key('send')} label="发送" variant="primary" onPress={() => { void act.probe(m.host, 'send') }} />{drop()}</Box>,
+        ],
+        p.state === 'asking' && waiting('Claude 正在看…'),
+        p.state === 'failed' && <Box columnGap="sm" alignItems="center"><Text size="footnote" color="warning">{p.problem}</Text>{p.outputs.length > 0 && <Button key={key('send')} label="再发一次" plain onPress={() => { void act.probe(m.host, 'send') }} />}{drop(p.outputs.length > 0 ? '取消' : '换个问法')}</Box>,
+        p.state === 'answered' && p.answer && [
+          <Text>{p.answer.cause}</Text>,
+          ...p.answer.steps.map((step, n) => <Box columnGap="xs" width="100%"><Text dimColor tabular>{n + 1}.</Text><Box flexGrow={1} width={0} minWidth={0}><Text size="footnote">{step}</Text></Box></Box>),
+          <Text dimColor size="caption">{p.answer.isSure ? '' : '没有把握，仅供参考。'}根据 {p.outputs.length} 项检查，Claude 也会看错，动手前先确认。</Text>,
+        ],
+      ]
+    const level = p?.answer ? { high: ['要尽快处理', PAINT.no], medium: ['需要留意', PAINT.warn], low: ['不急', PAINT.ok] }[p.answer.urgency] : null
+    return (
+      <Box flexDirection="column" rowGap="xs" width="100%" {...INSET} paddingX="sm" paddingY="xs">
+        {Head(p?.state === 'answered' ? 'Claude 的看法' : '问问这台服务器', <Box columnGap="sm" alignItems="center">{level && (Svg ? Chip(level[0]!, level[1]!) : <Text size="caption">{level[0]}</Text>)}{p?.state === 'answered' && IconButton(key('close'), 'close', '收起，再问一个', () => act.probe(m.host, 'drop'))}</Box>)}
+        {body}
       </Box>
     )
   }
@@ -296,6 +358,7 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
         {open && others.length > 0 && <Box flexDirection="column" width="100%"><Text dimColor size="caption" weight="semibold">服务和日志文件</Text>{others.map(c => Row(m, c))}</Box>}
         {open && off.length > 0 && Disclosure(`stopped-${m.host}`, v.openStopped.has(m.host), `已停止 ${off.length}`, () => act.unfoldStopped(m.host), true)}
         {open && v.openStopped.has(m.host) && <Box flexDirection="column" width="100%">{off.slice(0, STOPPED_SHOWN).map(c => Row(m, c))}</Box>}
+        {open && m.isUp && Ask(m)}
       </Box>
     )
   }

@@ -55,7 +55,7 @@ test('the gear opens the settings; each is written at once', async ($, on) => {
   await ui.press({ key: 'fold-settings' })
   await ui.select({ key: 'set-per-hour', value: '10' })
   await ui.select({ key: 'set-model', value: 'opus' })
-  await ui.press({ key: 'auto-/code/shop' })
+  await ui.press({ key: 'set-auto-/code/shop' })
   await ui.press({ key: 'set-quiet' })
   await w.clock.advance(500)
   expect(JSON.parse(w.files.get(`${HOME}/config.json`)!)).toMatchObject({ fixesPerHour: 10, model: 'opus', autoMerge: ['/code/shop'], isQuiet: true })

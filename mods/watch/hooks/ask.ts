@@ -2,6 +2,7 @@
 // much was blanked out. What goes is the container's name, image and state and the log lines with anything that looks
 // like a secret or an address blanked out; never the server's name. The answer stays in memory, on screen.
 import type { EngineInterface } from 'claude-code'
+import { audit } from './audit'
 import type { LogLine } from './logs'
 
 export type Box = Readonly<{ name: string; image: string; status: string }>
@@ -15,6 +16,8 @@ export type Advice = Readonly<{
   urgency: 'high' | 'medium' | 'low'
   isSure: boolean
   problem: string
+  // Exactly what goes, blanked out, for the person to read first.
+  sent: string
 }>
 
 const MOST_LINES = 200
@@ -62,7 +65,7 @@ export const adviceOf = (id: string) => (advice?.id === id ? advice : null)
 export function offer(id: string, box: Box, lines: readonly LogLine[]) {
   const { text, hidden } = blank(lines.slice(-MOST_LINES).map(l => l.text))
   offered = { box, text }
-  advice = { id, state: 'offered', lines: Math.min(lines.length, MOST_LINES), hidden, cause: '', steps: [], urgency: 'low', isSure: false, problem: '' }
+  advice = { id, state: 'offered', lines: Math.min(lines.length, MOST_LINES), hidden, cause: '', steps: [], urgency: 'low', isSure: false, problem: '', sent: text }
 }
 
 export function dropAdvice() {
@@ -96,6 +99,7 @@ export async function askClaude($: EngineInterface, model: string) {
   const id = advice?.id
   if (!sent || !advice || advice.state === 'asking') return
   advice = { ...advice, state: 'asking', problem: '' }
+  audit('you', '把日志发给 Claude 分析', advice.id, `容器名、镜像、状态和最近 ${advice.lines} 行日志，遮掉 ${advice.hidden} 处，没发服务器名；模型 ${model}`)
   $.ui.invalidate('ui.render')
   const { box, text } = sent
   const prompt = `容器：${box.name}\n镜像：${box.image}\n状态：${box.status}\n<log>\n${text.replaceAll('</log>', '<\\/log>')}\n</log>`

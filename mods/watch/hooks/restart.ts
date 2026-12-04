@@ -1,6 +1,7 @@
 // Restarting a container: the one thing that changes a server. Only from a press in the panel, on a container the panel
 // lists, after five seconds in sight that can be taken back. No command and no tool reaches it, so no model can.
 import type { EngineInterface } from 'claude-code'
+import { audit } from './audit'
 import type { Event } from './events'
 import { SHIM, sshArgv } from './targets'
 
@@ -47,6 +48,7 @@ async function run($: EngineInterface, id: string, isStart: boolean) {
   const why = !got || got.exitCode === 255 ? '连不上服务器' : got.stdout.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 160) || '没有成功'
   const end = await $.clock.now()
   handled.set(id, end + HANDLED_MS)
+  audit('you', `${isStart ? '启动' : '重启'}了容器${isDone ? '' : '，没有成功'}`, id, isDone ? `docker restart -t 10 ${name}` : why)
   notes.push({ at: end, level: isDone ? 'info' : 'bad', host, box: name, text: isDone ? `你${isStart ? '启动' : '重启'}了它` : `${isStart ? '启动' : '重启'}没有成功`, incident: null })
   jobs.set(id, { state: isDone ? 'done' : 'failed', at: end, says: isDone ? (isStart ? '已启动' : '已重启') : why, isStart, cancel: () => {} })
   $.ui.invalidate('ui.render')
