@@ -2,18 +2,22 @@ import { expect, test } from 'claude-code/testing'
 import { autoMerges, followDeploys, VERIFY_MS } from '../hooks/autopilot'
 import { emptyBook, record } from '../hooks/incidents'
 import { begin, configText, hello, HOME, log, NOW, target, trace, world } from './world'
+import { setLang } from '../hooks/i18n'
+
+// These read the Chinese words; English is checked where a test says so.
+setLang('zh')
 
 const pane = () => ({
   surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch',
   props: { title: 'Scout', isFocused: false, bodyColumns: 120, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} },
 })
 const text = (of: string) => ({ type: 'Text' as const, text: new RegExp(of) })
-const shop = (over: object = {}) => ({ files: { [`${HOME}/config.json`]: configText([target({ test: 't' })], over) }, remote: 'https://github.com/me/shop.git', ssh: { 'school-linux': [[hello() + log(1, trace(5))]] } })
+const shop = (over: object = {}) => ({ files: { [`${HOME}/config.json`]: configText([target({ test: 't' })], over) }, remote: 'https://github.com/me/shop.git', ssh: { 'web-1': [[hello() + log(1, trace(5))]] } })
 // Ten days of history in which the person merged three fixes that held: the project has earned it.
 const DAY = 86_400_000
 const old = (id: number) => {
   const at = new Date(NOW - 10 * DAY).toISOString()
-  return { id, key: `k${id}`, repo: '/code/shop', name: `E${id}`, finding: { kind: 'crash', error: `E${id}`, file: 'a.py', line: id, commit: null, at }, test: '', places: ['school-linux/shop-a'], seen: {}, count: 1, firstAt: at, lastAt: at, status: 'pushed', attempts: 1, step: '', note: '',
+  return { id, key: `k${id}`, repo: '/code/shop', name: `E${id}`, finding: { kind: 'crash', error: `E${id}`, file: 'a.py', line: id, commit: null, at }, test: '', places: ['web-1/shop-a'], seen: {}, count: 1, firstAt: at, lastAt: at, status: 'pushed', attempts: 1, step: '', note: '',
     pr: { number: id, url: `https://github.com/me/shop/pull/${id}`, title: '', head: 'x', openedAt: 0, state: 'merged', checks: 'pass', isMergeable: true, isChanged: false, hasCi: true } }
 }
 const HISTORY = { [`${HOME}/state.json`]: JSON.stringify({ version: 1, nextId: 1, cursors: {}, starts: [], incidents: [old(101), old(102), old(103)] }) }

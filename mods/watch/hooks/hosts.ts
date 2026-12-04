@@ -4,6 +4,7 @@ import type { EngineInterface } from 'claude-code'
 import { reach } from './connect'
 import { clone, forget, foundOf } from './discover'
 import type { Config } from './targets'
+import { isBusy, t } from './i18n'
 
 // From the window's own state: notes by name, servers opened, and its writes.
 export type Hosts = Readonly<{
@@ -16,8 +17,8 @@ export type Hosts = Readonly<{
 
 // The person picks which of their servers to look at; from then on it connects by itself.
 export async function connect($: EngineInterface, h: Hosts, host: string) {
-  if (h.notes.get(host) === '正在连接…') return
-  h.notes.set(host, '正在连接…')
+  if (isBusy(h.notes.get(host))) return
+  h.notes.set(host, t('正在连接…', 'Connecting…'))
   $.ui.invalidate('ui.render')
   const trouble = await reach($, host)
   if (trouble) h.notes.set(host, trouble.says)
@@ -35,7 +36,7 @@ export const disconnect = (h: Hosts, host: string) => h.change(c => ({ ...c, hos
 export async function link($: EngineInterface, h: Hosts, host: string, box: string, text: string) {
   const id = `${host}/${box}`
   const [folder = '', ...test] = text.replaceAll('"', '').split(' -- ')
-  h.notes.set(id, '正在检查…')
+  h.notes.set(id, t('正在检查…', 'Checking…'))
   $.ui.invalidate('ui.render')
   h.notes.set(id, await h.add(`${host} ${box} "${folder.trim()}"${test.length > 0 ? ` -- ${test.join(' -- ').trim()}` : ''}`))
   $.ui.invalidate('ui.render')
@@ -45,8 +46,8 @@ export async function link($: EngineInterface, h: Hosts, host: string, box: stri
 export async function adopt($: EngineInterface, h: Hosts, host: string, as: string) {
   for (const f of foundOf(host).filter(x => as === '*' || x.as === as)) {
     const id = `${host}/${f.as}`
-    if (h.notes.get(id)?.startsWith('正在')) continue
-    h.notes.set(id, f.folder ? '正在检查…' : '正在下载代码…')
+    if (isBusy(h.notes.get(id))) continue
+    h.notes.set(id, f.folder ? t('正在检查…', 'Checking…') : t('正在下载代码…', 'Downloading the code…'))
     $.ui.invalidate('ui.render')
     const folder = f.folder ?? (await clone($, `${h.home}/repos`, f.slug))
     h.notes.set(id, typeof folder === 'string' ? await h.add(`${host} ${f.kind === 'service' ? `service:${f.ref}` : f.ref} "${folder}"`) : folder.error)

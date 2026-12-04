@@ -8,6 +8,10 @@ import { createSampler } from '../hooks/metrics'
 import { causeOf, sayCause, trendOf } from '../hooks/story'
 import type { Machine } from '../hooks/view'
 import { at, begin, configText, HOME, NOW, target, world } from './world'
+import { setLang } from '../hooks/i18n'
+
+// These read the Chinese words; English is checked where a test says so.
+setLang('zh')
 
 const pane = (columns = 68) => ({
   surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch',
@@ -15,7 +19,7 @@ const pane = (columns = 68) => ({
 })
 const text = (of: string) => ({ type: 'Text' as const, text: new RegExp(of) })
 const crash = (when: string, commit = 'abc1234') => ({ kind: 'crash' as const, error: 'KeyError', file: 'shop/cart.py', line: 5, commit, at: when })
-const event = (atMs: number, text: string, box = 'shop-a', level: Event['level'] = 'info'): Event => ({ at: atMs, level, host: 'school-linux', box, text, incident: null })
+const event = (atMs: number, text: string, box = 'shop-a', level: Event['level'] = 'info'): Event => ({ at: atMs, level, host: 'web-1', box, text, incident: null })
 
 test('what a server runs is matched to its GitHub project; a password in a remote is dropped with it', () => {
   const found = parseFound([
@@ -52,13 +56,13 @@ test('connecting tells the reason ssh gave', async ($, on) => {
   const ui = await $.ui.mount(pane())
   await ui.press({ key: 'connect-lab' })
   await w.clock.advance(1000)
-  expect(await ui.find(text('还没确认过 lab 的指纹'))).toBeDefined()
+  expect(await ui.find(text('The host key of lab is not trusted yet'))).toBeDefined()
   await ui.unmount()
 })
 
 test('on a connected server, what was built from a GitHub project is offered; one press watches it with its clone here', async ($, on) => {
   const w = world(on, {
-    files: { [`${HOME}/config.json`]: configText([], { hosts: ['school-linux'] }) },
+    files: { [`${HOME}/config.json`]: configText([], { hosts: ['web-1'] }) },
     discover: '=c shop-a|https://github.com/acme/shop||\n=c jobs|https://github.com/oven-sh/bun|git@github.com:acme/jobs.git\n=c es|https://github.com/elastic/elasticsearch|\n',
     upstream: ['elastic/elasticsearch', 'oven-sh/bun'],
     clones: '/h/code/shop/.git\n/h/old/shop/.git\n',
@@ -74,11 +78,11 @@ test('on a connected server, what was built from a GitHub project is offered; on
   // jobs is built on bun's image, but its checkout says acme/jobs; Elasticsearch is somebody else's and not offered.
   // It has no clone whose origin is acme/jobs: the git mock answers acme/shop for every folder.
   expect(await ui.find(text('本机还没有这个项目'))).toBeDefined()
-  await ui.press({ key: 'adopt-school-linux/shop-a' })
+  await ui.press({ key: 'adopt-web-1/shop-a' })
   await w.clock.advance(1000)
-  expect(JSON.parse(w.files.get(`${HOME}/config.json`)!).targets).toMatchObject([{ host: 'school-linux', container: 'shop-a', repo: '/h/code/shop', root: '/app' }])
+  expect(JSON.parse(w.files.get(`${HOME}/config.json`)!).targets).toMatchObject([{ host: 'web-1', container: 'shop-a', repo: '/h/code/shop', root: '/app' }])
   expect(await ui.find(text('发现 1 个'))).toBeDefined()
-  await ui.press({ key: 'adopt-school-linux/jobs' })
+  await ui.press({ key: 'adopt-web-1/jobs' })
   await w.clock.advance(1000)
   expect(w.gh.some(g => g.argv.join(' ') === `gh repo clone acme/jobs ${HOME}/repos/acme/jobs -- --quiet`)).toBe(true)
   expect(JSON.parse(w.files.get(`${HOME}/config.json`)!).targets[1]).toMatchObject({ container: 'jobs', repo: `${HOME}/repos/acme/jobs` })
@@ -87,7 +91,7 @@ test('on a connected server, what was built from a GitHub project is offered; on
 
 test('an error that began right after a release says so, and how it goes', () => {
   const first = Date.parse(at(0))
-  const i = { places: ['school-linux/shop-a'], firstAt: at(0), finding: crash(at(0)) }
+  const i = { places: ['web-1/shop-a'], firstAt: at(0), finding: crash(at(0)) }
   const events = [event(first - 5 * 3600_000, '重新部署了'), event(first - 3 * 60_000, '重新部署了'), event(first - 60_000, '重新部署了', 'other'), event(first + 20_000, '重启了')]
   expect(causeOf(i, events)?.at).toBe(first - 3 * 60_000)
   expect(sayCause(i, events)).toMatch(/^\d\d:\d\d shop-a 重新部署（版本 abc1234）后 3 分钟开始出现$/)
@@ -151,20 +155,20 @@ test('a disk full in a week waits for the daily note; a muted container is not s
   const told = new Map()
   expect(aloud(event(NOW, '磁盘按现在的速度约 6 天后写满', '', 'warn'), NOW, told)).toBeNull()
   expect(aloud(event(NOW, '磁盘按现在的速度约 1 天后写满', '', 'bad'), NOW, told)).not.toBeNull()
-  expect(aloud(event(NOW, 'CPU 异常偏高 90%，平时约 20%', '', 'warn'), NOW, told)).toBe('school-linux-CP')
-  expect([isMuted(event(NOW, '停止了', 'noisy'), ['school-linux/noisy']), isMuted(event(NOW, '停止了', 'shop-a'), ['school-linux/noisy']), isMuted(event(NOW, '连不上', ''), ['school-linux/'])]).toEqual([true, false, false])
+  expect(aloud(event(NOW, 'CPU 异常偏高 90%，平时约 20%', '', 'warn'), NOW, told)).toBe('web-1-cpu')
+  expect([isMuted(event(NOW, '停止了', 'noisy'), ['web-1/noisy']), isMuted(event(NOW, '停止了', 'shop-a'), ['web-1/noisy']), isMuted(event(NOW, '连不上', ''), ['web-1/'])]).toEqual([true, false, false])
 })
 
 test('a container is muted from the timeline with one press, and unmuted with another', async ($, on) => {
-  const w = world(on, { files: { [`${HOME}/config.json`]: configText([], { hosts: ['school-linux'] }), [`${HOME}/events.json`]: JSON.stringify([event(NOW - 60_000, '重启了', 'noisy', 'warn')]) } })
+  const w = world(on, { files: { [`${HOME}/config.json`]: configText([], { hosts: ['web-1'] }), [`${HOME}/events.json`]: JSON.stringify([event(NOW - 60_000, '重启了', 'noisy', 'warn')]) } })
   await $.session.start(begin)
   await w.clock.advance(1000)
   const ui = await $.ui.mount(pane())
   await ui.press({ key: 'tab-events' })
-  await ui.press({ key: 'mute-school-linux/noisy' })
+  await ui.press({ key: 'mute-web-1/noisy' })
   await w.clock.advance(100)
-  expect(JSON.parse(w.files.get(`${HOME}/config.json`)!).muted).toEqual(['school-linux/noisy'])
-  await ui.press({ key: 'mute-school-linux/noisy' })
+  expect(JSON.parse(w.files.get(`${HOME}/config.json`)!).muted).toEqual(['web-1/noisy'])
+  await ui.press({ key: 'mute-web-1/noisy' })
   await w.clock.advance(100)
   expect(JSON.parse(w.files.get(`${HOME}/config.json`)!).muted).toEqual([])
   await ui.unmount()
@@ -175,7 +179,7 @@ test('the day in one note: new problems, what was fixed, what waits, and what wa
   const { incident } = record(book, target(), crash(new Date(NOW - 3600_000).toISOString()))
   incident.status = 'failed'
   const events = [event(NOW - 2 * 3600_000, '连不上', '', 'bad'), event(NOW - 3600_000, '磁盘按现在的速度约 6 天后写满', '', 'warn')]
-  expect(digestOf(events, book.incidents, NOW)).toBe('过去一天：1 个新问题；1 个等你处理；服务器出了 1 次状况；school-linux 磁盘按现在的速度约 6 天后写满')
+  expect(digestOf(events, book.incidents, NOW)).toBe('过去一天：1 个新问题；1 个等你处理；服务器出了 1 次状况；web-1 磁盘按现在的速度约 6 天后写满')
   expect(digestOf([], [], NOW)).toBe('过去一天一切正常')
 })
 
@@ -185,7 +189,7 @@ test('the daily note comes once a day from nine, and not on the first day', asyn
     sent.push(`${e.title} ${e.text}`)
     return { value: { isSent: true as const, channel: 'client' as const } }
   })
-  const w = world(on, { files: { [`${HOME}/config.json`]: configText([], { hosts: ['school-linux'] }) } })
+  const w = world(on, { files: { [`${HOME}/config.json`]: configText([], { hosts: ['web-1'] }) } })
   w.quiet.push('~\n')
   await $.session.start(begin)
   await w.clock.advance(60_000)
@@ -198,7 +202,7 @@ test('the daily note comes once a day from nine, and not on the first day', asyn
 })
 
 test('an error can be left alone from its details, and taken up again', async ($, on) => {
-  const w = world(on, { files: { [`${HOME}/config.json`]: configText([target()]) }, answer: { outcome: 'analysed', summary: '数据库连不上，不是代码问题。' }, ssh: { 'school-linux': [['shop-a @' + at(0) + ' abc1234\n~\n' + 'shop-a !exited 1 false 2026-12-04T10:00:05.123Z\n']] } })
+  const w = world(on, { files: { [`${HOME}/config.json`]: configText([target()]) }, answer: { outcome: 'analysed', summary: '数据库连不上，不是代码问题。' }, ssh: { 'web-1': [['shop-a @' + at(0) + ' abc1234\n~\n' + 'shop-a !exited 1 false 2026-12-04T10:00:05.123Z\n']] } })
   await $.session.start(begin)
   await w.clock.advance(60_000)
   const ui = await $.ui.mount(pane())

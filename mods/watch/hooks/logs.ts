@@ -2,6 +2,7 @@
 // never written to a file, never given to Claude.
 import type { EngineInterface } from 'claude-code'
 import { SHIM, sshArgv, type Source } from './targets'
+import { t } from './i18n'
 
 export type Level = 'error' | 'warn' | null
 export type LogLine = Readonly<{ at: string; text: string; level: Level }>
@@ -53,7 +54,7 @@ export async function readLogs($: EngineInterface, id: string, source?: Source) 
   const got = await $.process.run(sshArgv(host), { stdin: `${tailOf(name, source)} 2>&1 | tail -c 120000\n`, timeoutMs: 20_000 }).catch(() => null)
   if (open?.id !== id) return
   const lines = got && got.exitCode === 0 ? parse(got.stdout) : []
-  const problem = !got || got.exitCode === 255 ? '连不上服务器，没读到日志' : /^Error/.test(got.stdout) ? '读不到这个容器的日志' : ''
+  const problem = !got || got.exitCode === 255 ? t('连不上服务器，没读到日志', 'Could not reach the server to read the log') : /^Error/.test(got.stdout) ? t('读不到这个容器的日志', 'Cannot read this container\'s log') : ''
   const isSame = JSON.stringify(lines) === JSON.stringify(open.lines) && problem === open.problem
   open = { ...open, lines: problem ? open.lines : lines, problem, isLoading: false }
   if (!isSame || problem) $.ui.invalidate('ui.render')

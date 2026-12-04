@@ -3,10 +3,11 @@
 import type { EngineInterface } from 'claude-code'
 import { adoptPr, persist, readPr, slugOf, type Pr } from './github'
 import { updatePr, type Book, type Incident } from './incidents'
+import { t } from './i18n'
 
 export type Kind = 'merge' | 'close' | 'undo'
-export const DONE: Record<Kind, string> = { merge: '已合并', close: '已关闭', undo: '已撤销' }
-export const DOING: Record<Kind, string> = { merge: '正在合并…', close: '正在关闭…', undo: '正在撤销…' }
+export const done = (k: Kind) => ({ merge: t('已合并', 'merged'), close: t('已关闭', 'closed'), undo: t('已撤销', 'undone') })[k]
+export const doing = (k: Kind) => ({ merge: t('正在合并…', 'Merging…'), close: t('正在关闭…', 'Closing…'), undo: t('正在撤销…', 'Undoing…') })[k]
 
 const FLAG: Record<string, string> = { MERGE: '--merge', SQUASH: '--squash', REBASE: '--rebase' }
 const SETTLE_MS = [0, 4_000, 12_000]
@@ -28,39 +29,39 @@ async function mergeNow($: EngineInterface, pr: Pr): Promise<Pr> {
 
 export async function merge($: EngineInterface, book: Book, i: Incident): Promise<string | null> {
   const pr = i.pr && (await readPr($, i.pr))
-  if (!pr) return '连不上 GitHub，没有合并'
+  if (!pr) return t('连不上 GitHub，没有合并', 'Could not reach GitHub; not merged')
   updatePr(book, i, pr, await $.clock.now())
-  if (pr.state !== 'open') return pr.state === 'merged' ? null : '这个 PR 已经关闭了'
-  if (pr.isChanged) return 'PR 开出后又有人改过，不是你看到的这一版，没有合并'
-  if (pr.checks === 'fail') return 'CI 没有通过，没有合并'
-  if (pr.checks === 'pending') return 'CI 还没跑完，没有合并'
-  if (pr.isMergeable === false) return '和主分支有冲突，没有合并。可以关掉它再重新处理'
+  if (pr.state !== 'open') return pr.state === 'merged' ? null : t('这个 PR 已经关闭了', 'This PR is closed already')
+  if (pr.isChanged) return t('PR 开出后又有人改过，不是你看到的这一版，没有合并', 'Someone changed the PR since you looked; not merged')
+  if (pr.checks === 'fail') return t('CI 没有通过，没有合并', 'CI failed; not merged')
+  if (pr.checks === 'pending') return t('CI 还没跑完，没有合并', 'CI is still running; not merged')
+  if (pr.isMergeable === false) return t('和主分支有冲突，没有合并。可以关掉它再重新处理', 'It conflicts with the main branch; not merged. Close it and fix again')
   updatePr(book, i, await mergeNow($, pr), await $.clock.now())
-  return i.pr!.state === 'merged' ? null : 'GitHub 没有合并，可能是分支保护还有要求，请到 GitHub 看'
+  return i.pr!.state === 'merged' ? null : t('GitHub 没有合并，可能是分支保护还有要求，请到 GitHub 看', 'GitHub did not merge it; branch protection may want more. See GitHub')
 }
 
 export async function close($: EngineInterface, book: Book, i: Incident): Promise<string | null> {
   if (!i.pr) return null
   await persist($, ['gh', 'pr', 'close', i.pr.url, '--delete-branch'], { timeoutMs: 60_000 })
   const pr = await readPr($, i.pr)
-  if (!pr) return '连不上 GitHub，不确定有没有关闭'
+  if (!pr) return t('连不上 GitHub，不确定有没有关闭', 'Could not reach GitHub; not sure it closed')
   updatePr(book, i, pr, await $.clock.now())
-  return pr.state === 'open' ? 'GitHub 没有关闭这个 PR，请到 GitHub 看' : null
+  return pr.state === 'open' ? t('GitHub 没有关闭这个 PR，请到 GitHub 看', 'GitHub did not close the PR; see GitHub') : null
 }
 
 // A pull request that takes the merged one back, merged at once: CI may be slow, and this returns to code that ran before.
 export async function undo($: EngineInterface, _book: Book, i: Incident): Promise<string | null> {
-  if (i.pr?.state !== 'merged') return '还没有合并，不用撤销'
+  if (i.pr?.state !== 'merged') return t('还没有合并，不用撤销', 'Not merged, nothing to undo')
   if (i.undo?.state !== 'open') {
     const made = await $.process.run(['gh', 'pr', 'revert', i.pr.url], { timeoutMs: 60_000 }).catch(() => null)
     const url = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/.exec(made?.stdout ?? '')?.[0]
-    if (made?.exitCode !== 0 || !url) return '没能自动撤销，可能后来的改动和它有冲突，请到 GitHub 手动处理'
+    if (made?.exitCode !== 0 || !url) return t('没能自动撤销，可能后来的改动和它有冲突，请到 GitHub 手动处理', 'Could not undo it; later changes may conflict. Undo it on GitHub')
     const pr = await adoptPr($, url, i.pr.hasCi)
-    if (!pr) return `撤销用的 PR 已经开了，但读不到它的状态：${url}`
+    if (!pr) return t(`撤销用的 PR 已经开了，但读不到它的状态：${url}`, `The undo PR is open, but its state cannot be read: ${url}`)
     i.undo = pr
   }
   i.undo = await mergeNow($, i.undo)
-  return i.undo.state === 'merged' ? null : `撤销用的 PR #${i.undo.number} 已经开了，但还不能合并，可能是分支保护还有要求`
+  return i.undo.state === 'merged' ? null : t(`撤销用的 PR #${i.undo.number} 已经开了，但还不能合并，可能是分支保护还有要求`, `Undo PR #${i.undo.number} is open but cannot merge yet; branch protection may want more`)
 }
 
 const MAX_DIFF = 40_000
@@ -68,8 +69,8 @@ export type Diff = readonly Readonly<{ path: string; hunks: string }>[]
 
 export async function readDiff($: EngineInterface, pr: Pr): Promise<Diff | string> {
   const got = await $.process.run(['gh', 'pr', 'diff', pr.url, '--color', 'never'], { timeoutMs: 60_000 }).catch(() => null)
-  if (got?.exitCode !== 0) return '读不到改动，请到 GitHub 看'
-  if (got.stdout.length > MAX_DIFF) return '改动太长，请到 GitHub 看'
+  if (got?.exitCode !== 0) return t('读不到改动，请到 GitHub 看', 'Cannot read the change; see GitHub')
+  if (got.stdout.length > MAX_DIFF) return t('改动太长，请到 GitHub 看', 'The change is too long; see GitHub')
   return got.stdout.split(/^(?=diff --git )/m).filter(Boolean).map(file => {
     const path = /^\+\+\+ b\/(.*)$/m.exec(file)?.[1] ?? /^diff --git a\/(.*) b\//.exec(file)?.[1] ?? ''
     const at = file.search(/^@@ /m)
@@ -109,7 +110,7 @@ const diffs = new Map<string, Diff | string>()
 export const diffOf = (pr: Pr | null | undefined) => (pr ? diffs.get(pr.head) ?? null : null)
 export async function fetchDiff($: EngineInterface, pr: Pr | null | undefined) {
   if (!pr || diffs.has(pr.head)) return
-  diffs.set(pr.head, '正在读取改动…')
+  diffs.set(pr.head, t('正在读取改动…', 'Reading the change…'))
   const diff = await readDiff($, pr)
   diffs.set(pr.head, diff)
   if (typeof diff === 'string') $.clock.after(60_000, () => { diffs.delete(pr.head) })

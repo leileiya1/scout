@@ -6,6 +6,7 @@ import { describePr, openPr, persist, publicText, slugOf } from './github'
 import type { Incident } from './incidents'
 import { isTestPath, type Change } from './judge'
 import { prove } from './verify'
+import { t } from './i18n'
 
 const MAX_DIFF = 60_000
 // Pushing these would change what runs with the repository's secrets, or what the next Claude is told.
@@ -18,14 +19,15 @@ const SANDBOX = JSON.stringify({
     filesystem: { denyRead: ['~/.ssh', '~/.aws', '~/.config', '~/.gnupg', '~/.netrc', '~/.git-credentials', '~/.docker', '~/.kube', '~/.aiops-watch/*.json'] },
   },
 })
-const TITLE = { title: { type: 'string', description: '中文标题，不超过 18 个字，说使用者会遇到什么问题，不写异常类名和文件名。例如：空购物车打开页面会报错' } }
+// What Claude writes for the person is in the person's language; the rest of what it is told may stay as it is.
+const title = () => ({ title: { type: 'string', description: t('中文标题，不超过 18 个字，说使用者会遇到什么问题，不写异常类名和文件名。例如：空购物车打开页面会报错', 'An English title of at most 8 words: what a user of the service runs into, without exception class or file names. For example: Opening an empty cart fails') } })
 const answer = (key: string, values: string[], about: string, summary: string) => JSON.stringify({
   type: 'object',
-  properties: { [key]: { enum: values, description: about }, summary: { type: 'string', description: summary }, ...(key === 'outcome' ? TITLE : {}) },
-  required: [key, 'summary', ...(key === 'outcome' ? Object.keys(TITLE) : [])],
+  properties: { [key]: { enum: values, description: about }, summary: { type: 'string', description: summary }, ...(key === 'outcome' ? title() : {}) },
+  required: [key, 'summary', ...(key === 'outcome' ? ['title'] : [])],
 })
-const FIX = answer('outcome', ['fixed', 'not_code', 'unsure'], 'fixed only if you changed code and every test passes', '给使用者看的中文说明，一两句：现在改成了什么样，或建议怎么做。不要复述测试过程')
-const REVIEW = answer('verdict', ['ok', 'problem'], 'ok only if you would merge this without asking anyone', '中文，一到三句：同意的理由，或具体哪里有问题')
+const fixSchema = () => answer('outcome', ['fixed', 'not_code', 'unsure'], 'fixed only if you changed code and every test passes', t('给使用者看的中文说明，一两句：现在改成了什么样，或建议怎么做。不要复述测试过程', 'One or two English sentences for the person: what it does now, or what you suggest. Do not retell the testing'))
+const reviewSchema = () => answer('verdict', ['ok', 'problem'], 'ok only if you would merge this without asking anyone', t('中文，一到三句：同意的理由，或具体哪里有问题', 'One to three English sentences: why it is fine, or exactly what is wrong'))
 
 export type Result = Partial<Incident> & Pick<Incident, 'status' | 'note'>
 const failed = (note: string): Result => ({ status: 'failed', note })
@@ -97,8 +99,8 @@ export async function fix($: EngineInterface, home: string, model: string, i: In
   try {
     await $.process.run(['mkdir', '-p', `${home}/work`, `${home}/git`])
     const url = (await $.process.run(['git', '-C', i.repo, 'remote', 'get-url', 'origin'])).stdout.trim()
-    if (url === '' || url.startsWith('-')) return failed('代码目录没有 origin 远程仓库')
-    if (!(await persist($, ['git', 'clone', '-q', '--reference-if-able', i.repo, '--separate-git-dir', gitDir, '--', url, work], { timeoutMs: 300_000 }))) return failed('拉取代码失败，请检查网络和仓库权限')
+    if (url === '' || url.startsWith('-')) return failed(t('代码目录没有 origin 远程仓库', 'The code folder has no origin remote'))
+    if (!(await persist($, ['git', 'clone', '-q', '--reference-if-able', i.repo, '--separate-git-dir', gitDir, '--', url, work], { timeoutMs: 300_000 }))) return failed(t('拉取代码失败，请检查网络和仓库权限', 'Could not fetch the code; check the network and your access to the repository'))
     // Out of Claude's reach: what is in here decides what a later git command on this machine runs.
     await $.process.run(['rm', '-f', `${work}/.git`])
     const git = ['git', '--git-dir', gitDir, '--work-tree', work]
@@ -110,8 +112,8 @@ export async function fix($: EngineInterface, home: string, model: string, i: In
     let prompt: string
     let start = base
     if (isRework) {
-      if (!(await run('checkout', '-q', '-B', i.branch, `origin/${i.branch}`))) return failed('PR 的分支已经不在了')
-      if ((await read('rev-parse', 'HEAD')).trim() !== i.pr!.head) return failed('PR 开出后又有人改过，没有动它')
+      if (!(await run('checkout', '-q', '-B', i.branch, `origin/${i.branch}`))) return failed(t('PR 的分支已经不在了', 'The branch of the PR is gone'))
+      if ((await read('rev-parse', 'HEAD')).trim() !== i.pr!.head) return failed(t('PR 开出后又有人改过，没有动它', 'Someone changed the PR since it opened; left as it is'))
       start = (await read('merge-base', base, 'HEAD')).trim()
       prompt = reworkPrompt(i, (await read('diff', start, 'HEAD')).slice(0, MAX_DIFF))
     } else {
@@ -119,54 +121,56 @@ export async function fix($: EngineInterface, home: string, model: string, i: In
     }
 
     const tools = i.finding.kind === 'crash' ? ['Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash'] : ['Read', 'Glob', 'Grep']
-    onStep(isRework ? '按你的意见修改' : '找原因、改代码')
-    const said = await ask($, work, model, tools, prompt, FIX)
+    onStep(isRework ? t('按你的意见修改', 'Changing it as you asked') : t('找原因、改代码', 'Finding the cause, changing the code'))
+    const said = await ask($, work, model, tools, prompt, fixSchema())
     if (typeof said === 'string') return failed(said)
     const note = said.summary.slice(0, 2000)
     const called = (said.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 40)
     if (said.outcome !== 'fixed' || i.finding.kind !== 'crash') return { status: 'analysed', note, title: called }
 
     await run('add', '-A')
-    if (await run('diff', '--cached', '--quiet')) return failed(`说改好了，但没有任何改动。${note}`)
+    if (await run('diff', '--cached', '--quiet')) return failed(t(`说改好了，但没有任何改动。${note}`, `Said it was fixed, but changed nothing. ${note}`))
     const { file, line, error } = i.finding
     // By the clock, so another try never meets a branch an earlier one left.
     const stamp = new Date(await $.clock.now()).toISOString().replace(/\D/g, '').slice(0, 14)
     const branch = isRework ? i.branch : `fix/${error.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${stamp}-${i.id}`
     const title = `fix: ${publicText(called) || `${error} in ${file}:${line}`}`
     const message = `${title}\n\n${error} in ${file}:${line}\n\n${publicText(note)}\n\nCo-Authored-By: Claude <noreply@anthropic.com>`
-    if (!isRework && !(await run('checkout', '-q', '-b', branch))) return failed(`修好了，但建不了分支。${note}`)
-    if (!(await run('commit', '-q', '-m', message))) return failed(`修好了，但 git commit 失败。${note}`)
+    if (!isRework && !(await run('checkout', '-q', '-b', branch))) return failed(t(`修好了，但建不了分支。${note}`, `Fixed, but the branch could not be made. ${note}`))
+    if (!(await run('commit', '-q', '-m', message))) return failed(t(`修好了，但 git commit 失败。${note}`, `Fixed, but git commit failed. ${note}`))
     const head = (await read('rev-parse', 'HEAD')).trim()
     const changes = await changesOf(read, start, head)
     const blocked = changes.filter(c => NOT_OURS.test(c.path))
-    if (blocked.length > 0) return failed(`改动了不允许自动推送的文件：${blocked.slice(0, 5).map(c => c.path).join('、')}`)
+    if (blocked.length > 0) return failed(t(`改动了不允许自动推送的文件：${blocked.slice(0, 5).map(c => c.path).join('、')}`, `Changed files that are never pushed by themselves: ${blocked.slice(0, 5).map(c => c.path).join(', ')}`))
 
-    onStep('验证测试')
+    onStep(t('验证测试', 'Running the tests'))
     const proof = await prove($, git, work, i.test, start, branch, changes.filter(c => c.isTest).map(c => c.path))
-    if (proof === 'broken') return failed(`改完后重新跑测试没有通过，所以没有推送。${note}`)
+    if (proof === 'broken') return failed(t(`改完后重新跑测试没有通过，所以没有推送。${note}`, `The tests did not pass when run again, so nothing was pushed. ${note}`))
 
-    onStep('独立审查')
+    onStep(t('独立审查', 'Second review'))
     const diff = await read('diff', start, head)
-    const review = diff.length > MAX_DIFF ? { isOk: false, summary: '改动太大，没有自动审查' } : await reviewed($, work, model, reviewPrompt(`${file}:${line}`, error, diff, i.opinion))
+    const review = diff.length > MAX_DIFF ? { isOk: false, summary: t('改动太大，没有自动审查', 'The change is too big to be reviewed by itself') } : await reviewed($, work, model, reviewPrompt(`${file}:${line}`, error, diff, i.opinion))
 
-    onStep(isRework ? '更新 PR' : '推送并开 PR')
-    if (!(await persist($, [...git, 'push', '-q', 'origin', `${head}:refs/heads/${branch}`], { cwd: work, timeoutMs: 120_000 }))) return failed(`修好了，但 git push 失败。${note}`)
+    onStep(isRework ? t('更新 PR', 'Updating the PR') : t('推送并开 PR', 'Pushing and opening the PR'))
+    if (!(await persist($, [...git, 'push', '-q', 'origin', `${head}:refs/heads/${branch}`], { cwd: work, timeoutMs: 120_000 }))) return failed(t(`修好了，但 git push 失败。${note}`, `Fixed, but git push failed. ${note}`))
     const result = { status: 'pushed' as const, title: called, branch, changes, proof, review }
     const slug = slugOf(url)
     if (!slug) return { ...result, note, pr: null }
-    const body = `## 原因和改动
+    const proved = { proven: t('- 新测试在修复前失败，修复后通过，由程序实际运行得出。', '- The new test fails before the fix and passes after it, as actually run.'), not_reproduced: t('- 全部测试通过，但新测试在修复前也能通过，没有证明复现了问题。', '- All tests pass, but the new test passes without the fix too, so it does not prove the problem.'), untested: t('- 没有配置测试命令，没有自动验证。', '- No test command is set, so nothing was run.') }[proof]
+    const second = review ? `${review.isOk ? t('没有发现问题', 'No concerns') : t('有意见', 'Concerns')}${t('：', ': ')}${publicText(review.summary)}` : t('没有完成。', 'Did not finish.')
+    const body = `## ${t('原因和改动', 'Cause and change')}
 
 ${publicText(note)}
 
-\`${error}\`，\`${file}:${line}\`
+\`${error}\`, \`${file}:${line}\`
 
-## 验证
+## ${t('验证', 'Verification')}
 
-${{ proven: '- 新测试在修复前失败，修复后通过，由程序实际运行得出。', not_reproduced: '- 全部测试通过，但新测试在修复前也能通过，没有证明复现了问题。', untested: '- 没有配置测试命令，没有自动验证。' }[proof]}
+${proved}
 
-## 独立审查
+## ${t('独立审查', 'Second review')}
 
-${review ? `${review.isOk ? '没有发现问题' : '有意见'}：${publicText(review.summary)}` : '没有完成。'}
+${second}
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)`
     if (isRework) {
@@ -175,7 +179,7 @@ ${review ? `${review.isOk ? '没有发现问题' : '有意见'}：${publicText(r
     }
     const hasCi = (await read('ls-tree', '--name-only', base, '.github/workflows/')).trim() !== ''
     const pr = await openPr($, slug, main, branch, head, title, body, hasCi)
-    return { ...result, note: pr ? note : `分支已推送，但 PR 没能打开，请检查 gh 是否登录。${note}`, pr }
+    return { ...result, note: pr ? note : t(`分支已推送，但 PR 没能打开，请检查 gh 是否登录。${note}`, `The branch is pushed, but the PR did not open; check that gh is logged in. ${note}`), pr }
   } finally {
     await clear()
   }
@@ -199,7 +203,7 @@ async function changesOf(read: (...args: string[]) => Promise<string>, from: str
 }
 
 async function reviewed($: EngineInterface, work: string, model: string, prompt: string): Promise<Incident['review']> {
-  const said = await ask($, work, model, ['Read', 'Glob', 'Grep'], prompt, REVIEW)
+  const said = await ask($, work, model, ['Read', 'Glob', 'Grep'], prompt, reviewSchema())
   return typeof said === 'string' ? null : { isOk: said.verdict === 'ok', summary: said.summary.slice(0, 2000) }
 }
 
@@ -222,17 +226,17 @@ async function ask($: EngineInterface, cwd: string, model: string, tools: readon
   try {
     for await (const { stream, text } of child) if (stream === 'stdout') out += text
   } catch {
-    return '后台 Claude 启动失败，请确认终端里能运行 claude'
+    return t('后台 Claude 启动失败，请确认终端里能运行 claude', 'The background Claude did not start; check that claude runs in a terminal')
   } finally {
     limit.cancel()
   }
-  if (isLate) return '超过 15 分钟没有做完，已停止'
+  if (isLate) return t('超过 15 分钟没有做完，已停止', 'Not done after 15 minutes; stopped')
   try {
     const m = JSON.parse(out)
-    if (m.subtype === 'error_max_budget_usd') return `花费超过 ${BUDGET_USD} 美元，已停止`
+    if (m.subtype === 'error_max_budget_usd') return t(`花费超过 ${BUDGET_USD} 美元，已停止`, `Cost more than ${BUDGET_USD} USD; stopped`)
     if (m.subtype === 'success' && typeof m.structured_output?.summary === 'string') return m.structured_output
   } catch {
     // said below
   }
-  return '后台 Claude 没有给出结果'
+  return t('后台 Claude 没有给出结果', 'The background Claude gave no answer')
 }

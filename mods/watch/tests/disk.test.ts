@@ -3,6 +3,10 @@ import { createHistory, forecastOf, parseUse, readHistory, sayForecast } from '.
 import { createJournal } from '../hooks/events'
 import type { Machine } from '../hooks/view'
 import { begin, configText, HOME, NOW, world } from './world'
+import { setLang } from '../hooks/i18n'
+
+// These read the Chinese words; English is checked where a test says so.
+setLang('zh')
 
 const H = 3_600_000
 const TB = 1_000_000_000 // KiB

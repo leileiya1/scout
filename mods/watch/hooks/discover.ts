@@ -4,6 +4,7 @@
 import type { EngineInterface } from 'claude-code'
 import { slugOf } from './github'
 import { SHIM, sshArgv } from './targets'
+import { t } from './i18n'
 
 // `as`: the name it is watched under, which for a service is its unit without ".service".
 export type Found = Readonly<{ kind: 'container' | 'service'; ref: string; as: string; slug: string; folder: string | null }>
@@ -73,7 +74,7 @@ export async function clone($: EngineInterface, repos: string, slug: string): Pr
   if (await $.fs.exists(`${folder}/.git`)) return folder
   await $.process.run(['mkdir', '-p', '-m', '700', `${repos}/${slug.split('/')[0]}`])
   const got = await $.process.run(['gh', 'repo', 'clone', slug, folder, '--', '--quiet'], { timeoutMs: 300_000 }).catch(() => null)
-  if (got?.exitCode !== 0) return { error: `没能下载 ${slug}：${/auth|login/i.test(got?.stderr ?? '') ? '请先在终端运行 gh auth login' : '请确认你能访问这个仓库'}` }
+  if (got?.exitCode !== 0) return { error: /auth|login/i.test(got?.stderr ?? '') ? t(`没能下载 ${slug}：请先在终端运行 gh auth login`, `Could not download ${slug}: run gh auth login in a terminal first`) : t(`没能下载 ${slug}：请确认你能访问这个仓库`, `Could not download ${slug}: check that you can reach this repository`) }
   folders.delete(slug)
   return folder
 }
@@ -121,11 +122,11 @@ export const forget = (host: string) => void looks.delete(host)
 
 // What the person would do in a terminal to let this Mac in, from what ssh said.
 export function sshTrouble(host: string, said: string): string {
-  if (/IDENTIFICATION HAS CHANGED/i.test(said)) return `${host} 的指纹变了：可能重装过系统，也可能有人冒充。确认没问题后，在终端运行 ssh-keygen -R ${host}，再 ssh ${host} 一次`
-  if (/Host key verification failed|No .*host key is known/i.test(said)) return `还没确认过 ${host} 的指纹：在终端运行一次 ssh ${host}，核对后输入 yes`
-  if (/Could not resolve hostname/i.test(said)) return `找不到 ${host} 的地址：检查 ~/.ssh/config 里它的 HostName`
-  if (/Permission denied/i.test(said)) return `${host} 没接受你的密钥：检查 ~/.ssh/config 里的用户名，或在终端运行 ssh-copy-id ${host}`
-  if (/Connection refused/i.test(said)) return `${host} 拒绝连接：SSH 服务没开，或者端口不对`
-  if (/timed out|No route to host|Network is unreachable/i.test(said)) return `连 ${host} 超时：服务器可能没开机，或者需要先连 VPN`
-  return `连不上。请先在终端运行一次 ssh ${host}，确认不用输密码就能登录`
+  if (/IDENTIFICATION HAS CHANGED/i.test(said)) return t(`${host} 的指纹变了：可能重装过系统，也可能有人冒充。确认没问题后，在终端运行 ssh-keygen -R ${host}，再 ssh ${host} 一次`, `The host key of ${host} changed: it may have been reinstalled, or someone may be in between. Once you are sure, run ssh-keygen -R ${host} in a terminal, then ssh ${host} once`)
+  if (/Host key verification failed|No .*host key is known/i.test(said)) return t(`还没确认过 ${host} 的指纹：在终端运行一次 ssh ${host}，核对后输入 yes`, `The host key of ${host} is not trusted yet: run ssh ${host} once in a terminal, check it and answer yes`)
+  if (/Could not resolve hostname/i.test(said)) return t(`找不到 ${host} 的地址：检查 ~/.ssh/config 里它的 HostName`, `Cannot find the address of ${host}: check its HostName in ~/.ssh/config`)
+  if (/Permission denied/i.test(said)) return t(`${host} 没接受你的密钥：检查 ~/.ssh/config 里的用户名，或在终端运行 ssh-copy-id ${host}`, `${host} did not accept your key: check the User in ~/.ssh/config, or run ssh-copy-id ${host} in a terminal`)
+  if (/Connection refused/i.test(said)) return t(`${host} 拒绝连接：SSH 服务没开，或者端口不对`, `${host} refused the connection: SSH is not running there, or the port is wrong`)
+  if (/timed out|No route to host|Network is unreachable/i.test(said)) return t(`连 ${host} 超时：服务器可能没开机，或者需要先连 VPN`, `${host} timed out: it may be off, or you may need a VPN first`)
+  return t(`连不上。请先在终端运行一次 ssh ${host}，确认不用输密码就能登录`, `Cannot connect. Run ssh ${host} once in a terminal and make sure it logs in without a password`)
 }

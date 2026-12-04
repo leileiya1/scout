@@ -4,6 +4,7 @@ import type { EngineInterface } from 'claude-code'
 import { audit } from './audit'
 import type { Event } from './events'
 import { SHIM, sshArgv } from './targets'
+import { t } from './i18n'
 
 export type Job = Readonly<{ state: 'waiting' | 'doing' | 'done' | 'failed'; at: number; says: string; isStart: boolean }>
 
@@ -45,12 +46,13 @@ async function run($: EngineInterface, id: string, isStart: boolean) {
   $.ui.invalidate('ui.render')
   const got = await $.process.run(sshArgv(host), { stdin: `${SHIM}docker restart -t 10 ${name} 2>&1 | tail -c 300\n`, timeoutMs: 90_000 }).catch(() => null)
   const isDone = got?.exitCode === 0 && got.stdout.trim() === name
-  const why = !got || got.exitCode === 255 ? '连不上服务器' : got.stdout.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 160) || '没有成功'
+  const why = !got || got.exitCode === 255 ? t('连不上服务器', 'could not reach the server') : got.stdout.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 160) || t('没有成功', 'it did not work')
   const end = await $.clock.now()
   handled.set(id, end + HANDLED_MS)
-  audit('you', `${isStart ? '启动' : '重启'}了容器${isDone ? '' : '，没有成功'}`, id, isDone ? `docker restart -t 10 ${name}` : why)
-  notes.push({ at: end, level: isDone ? 'info' : 'bad', host, box: name, text: isDone ? `你${isStart ? '启动' : '重启'}了它` : `${isStart ? '启动' : '重启'}没有成功`, incident: null })
-  jobs.set(id, { state: isDone ? 'done' : 'failed', at: end, says: isDone ? (isStart ? '已启动' : '已重启') : why, isStart, cancel: () => {} })
+  audit('you', isStart ? t(`启动了容器${isDone ? '' : '，没有成功'}`, `Started the container${isDone ? '' : ', which did not work'}`) : t(`重启了容器${isDone ? '' : '，没有成功'}`, `Restarted the container${isDone ? '' : ', which did not work'}`), id, isDone ? `docker restart -t 10 ${name}` : why)
+  notes.push({ at: end, level: isDone ? 'info' : 'bad', host, box: name, kind: isDone ? 'you-restarted' : 'restart-failed', incident: null,
+    text: isDone ? (isStart ? t('你启动了它', 'you started it') : t('你重启了它', 'you restarted it')) : isStart ? t('启动没有成功', 'starting it did not work') : t('重启没有成功', 'restarting it did not work') })
+  jobs.set(id, { state: isDone ? 'done' : 'failed', at: end, says: isDone ? (isStart ? t('已启动', 'Started') : t('已重启', 'Restarted')) : why, isStart, cancel: () => {} })
   $.ui.invalidate('ui.render')
   // What came of it stays a while, then the buttons are back.
   $.clock.after(isDone ? 8_000 : 30_000, () => {

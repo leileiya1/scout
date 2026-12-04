@@ -2,6 +2,10 @@ import { expect, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 import type { Engine } from 'claude-code/testing'
 import { begin, check, configText, hello, HOME, log, OPEN, target, trace, world } from './world'
+import { setLang } from '../hooks/i18n'
+
+// These read the Chinese words; English is checked where a test says so.
+setLang('zh')
 
 const pane = {
   surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch',
@@ -9,7 +13,7 @@ const pane = {
 }
 const base = {
   files: { [`${HOME}/config.json`]: configText([target({ test: 'python3 -m unittest' })]) },
-  remote: 'https://github.com/me/shop.git', ssh: { 'school-linux': [[hello() + log(1, trace(5))]] },
+  remote: 'https://github.com/me/shop.git', ssh: { 'web-1': [[hello() + log(1, trace(5))]] },
 }
 const text = (t: string) => ({ type: 'Text' as const, text: new RegExp(t) })
 

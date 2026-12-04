@@ -7,6 +7,8 @@ import { makeIcons } from './icons'
 import { LIT, ROW, SURFACE } from './look'
 import { titleOf, type Incident } from './incidents'
 import { clock, look, stepsOf, type Act, type View } from './view'
+import { t as tr } from './i18n'
+import { kindOf } from './story'
 
 type Ui = ElementTable
 type Svg = ElementTable<'desktop'>['Svg']
@@ -77,14 +79,14 @@ export function drawTimeline(ui: Ui, Svg: Svg | undefined, v: View, act: Act): R
           {Dot(last!.level)}
           <Box flexGrow={1} width={0} minWidth={0}>
             <Button key={`fold-${fold}`} plain onPress={() => act.fold(fold)}>
-              <Text>{t.box || '服务器'}</Text> <Text color={isTrouble(last!.level) ? KEY[last!.level] : undefined} dimColor={!isTrouble(last!.level)}>{last!.text}</Text>{rest.length > 0 ? <Text dimColor> · 还有 {rest.length} 条</Text> : ''}
+              <Text>{t.box || tr('服务器', 'Server')}</Text> <Text color={isTrouble(last!.level) ? KEY[last!.level] : undefined} dimColor={!isTrouble(last!.level)}>{last!.text}</Text>{rest.length > 0 ? <Text dimColor> · {tr(`还有 ${rest.length} 条`, `${rest.length} more`)}</Text> : ''}
             </Button>
           </Box>
           <Text dimColor size="caption" tabular>{when(last!.at)}</Text>
           {/* Room kept for it, so it shows on the pointer without anything moving. */}
-          {t.box && Svg && <Box width={2} flexShrink={0}><Box {...(isMuted ? {} : { display: 'none' as const, hover: { scope: `line-${fold}`, display: 'flex' as const } })}>{IconButton(`mute-${place}`, isMuted ? 'quiet' : 'bell', isMuted ? `${t.box} 的通知已关，点一下打开` : `不再通知 ${t.box} 的动静`, () => act.mute(place))}</Box></Box>}
-          {t.box && !Svg && <Button key={`mute-${place}`} plain dimColor onPress={() => { void act.mute(place) }}>{isMuted ? '已静音' : '静音'}</Button>}
-          {rest.length > 0 && IconButton(`fold-${fold}-icon`, isOpen ? 'down' : 'right', isOpen ? '收起' : '展开', () => act.fold(fold))}
+          {t.box && Svg && <Box width={2} flexShrink={0}><Box {...(isMuted ? {} : { display: 'none' as const, hover: { scope: `line-${fold}`, display: 'flex' as const } })}>{IconButton(`mute-${place}`, isMuted ? 'quiet' : 'bell', isMuted ? tr(`${t.box} 的通知已关，点一下打开`, `${t.box} is muted; press to unmute`) : tr(`不再通知 ${t.box} 的动静`, `Mute ${t.box}`), () => act.mute(place))}</Box></Box>}
+          {t.box && !Svg && <Button key={`mute-${place}`} plain dimColor onPress={() => { void act.mute(place) }}>{isMuted ? tr('已静音', 'Muted') : tr('静音', 'Mute')}</Button>}
+          {rest.length > 0 && IconButton(`fold-${fold}-icon`, isOpen ? 'down' : 'right', isOpen ? tr('收起', 'Fold') : tr('展开', 'Unfold'), () => act.fold(fold))}
         </Box>
         {isOpen && rest.slice(0, HISTORY).map(e => (
           <Box columnGap="sm" width="100%" paddingLeft={2.5}>
@@ -105,7 +107,7 @@ export function drawTimeline(ui: Ui, Svg: Svg | undefined, v: View, act: Act): R
     const isOpen = (isFirst && (v.now - latest < RECENT_MS || hosts.length === 1)) !== v.folds.has(fold)
     const errors = threads.filter(t => t.incident)
     // Containers that are gone are history: one line for all of them, open on a press.
-    const isGone = (t: Thread) => !t.incident && t.box !== '' && t.events[0]!.text === '被删除了'
+    const isGone = (t: Thread) => !t.incident && t.box !== '' && kindOf(t.events[0]!) === 'deleted'
     const others = threads.filter(t => !t.incident && !isGone(t))
     const gone = threads.filter(isGone)
     const goneFold = `events-${host}-gone`
@@ -116,16 +118,16 @@ export function drawTimeline(ui: Ui, Svg: Svg | undefined, v: View, act: Act): R
         <Box columnGap="sm" alignItems="center" width="100%">
           {Svg ? <Svg source={dottedSvg('server', 26, false, COLOR[worst], v.now)} width={34} height={34} alt="" /> : Dot(worst)}
           <Box flexDirection="column" flexGrow={1} width={0} minWidth={0}>
-            <Box columnGap="xs" alignItems="center"><Button key={`fold-${fold}`} plain onPress={() => act.fold(fold)}><Text weight="semibold">{host}</Text></Button>{IconButton(`fold-${fold}-icon`, isOpen ? 'down' : 'right', isOpen ? '收起' : '展开', () => act.fold(fold))}</Box>
-            <Box paddingLeft={inset}><Text size="footnote" dimColor>{[trouble > 0 ? `${trouble} 件要留意` : '', good > 0 ? `${good} 件修好` : '', `${threads.length} 项`].filter(Boolean).join(' · ')}</Text></Box>
+            <Box columnGap="xs" alignItems="center"><Button key={`fold-${fold}`} plain onPress={() => act.fold(fold)}><Text weight="semibold">{host}</Text></Button>{IconButton(`fold-${fold}-icon`, isOpen ? 'down' : 'right', isOpen ? tr('收起', 'Fold') : tr('展开', 'Unfold'), () => act.fold(fold))}</Box>
+            <Box paddingLeft={inset}><Text size="footnote" dimColor>{[trouble > 0 ? tr(`${trouble} 件要留意`, `${trouble} to watch`) : '', good > 0 ? tr(`${good} 件修好`, `${good} fixed`) : '', tr(`${threads.length} 项`, `${threads.length} item${threads.length === 1 ? '' : 's'}`)].filter(Boolean).join(' · ')}</Text></Box>
           </Box>
           <Text dimColor size="caption" tabular>{when(latest)}</Text>
         </Box>
-        {isOpen && errors.length > 0 && <Text dimColor size="caption" weight="semibold">异常和修复</Text>}
+        {isOpen && errors.length > 0 && <Text dimColor size="caption" weight="semibold">{tr('异常和修复', 'Errors and fixes')}</Text>}
         {isOpen && errors.map(ErrorLine)}
-        {isOpen && others.length + gone.length > 0 && <Text dimColor size="caption" weight="semibold">容器和服务器</Text>}
+        {isOpen && others.length + gone.length > 0 && <Text dimColor size="caption" weight="semibold">{tr('容器和服务器', 'Containers and the server')}</Text>}
         {isOpen && others.map(t => OtherLine(host, t))}
-        {isOpen && gone.length > 0 && Disclosure(`fold-${goneFold}`, v.folds.has(goneFold), `已删除的容器 ${gone.length} 个`, () => act.fold(goneFold), true)}
+        {isOpen && gone.length > 0 && Disclosure(`fold-${goneFold}`, v.folds.has(goneFold), tr(`已删除的容器 ${gone.length} 个`, `${gone.length} removed container${gone.length === 1 ? '' : 's'}`), () => act.fold(goneFold), true)}
         {isOpen && v.folds.has(goneFold) && gone.map(t => OtherLine(host, t))}
       </Box>
     )
@@ -135,12 +137,12 @@ export function drawTimeline(ui: Ui, Svg: Svg | undefined, v: View, act: Act): R
   const bad = todays.filter(e => isTrouble(e.level)).length
   return [
     <Box columnGap="md" alignItems="center" width="100%">
-      <Box flexGrow={1} width={0} minWidth={0}><Text size="footnote" dimColor>今天 {todays.length} 条{bad > 0 ? <Text color="error">，{bad} 条要留意</Text> : ''}</Text></Box>
-      {IconButton('fold-events-trouble-icon', 'filter', onlyTrouble ? '看全部' : '只看要留意的', () => act.fold('events-trouble'), onlyTrouble ? '#3b8cf5' : undefined)}
-      <Button key="fold-events-trouble" label={onlyTrouble ? '正在只看要留意的，点一下看全部' : '只看要留意的'} plain dimColor={!onlyTrouble} onPress={() => act.fold('events-trouble')}><Text color={onlyTrouble ? 'suggestion' : undefined}>只看要留意</Text></Button>
-      {IconButton('quiet-icon', v.isQuiet ? 'quiet' : 'bell', v.isQuiet ? '通知已关' : '通知已开', () => act.quiet())}
-      <Button key="quiet" label={v.isQuiet ? '通知已关，点一下打开' : '通知已开，点一下关闭'} plain dimColor={v.isQuiet} onPress={() => { void act.quiet() }}>{v.isQuiet ? '通知：关' : '通知：开'}</Button>
+      <Box flexGrow={1} width={0} minWidth={0}><Text size="footnote" dimColor>{tr(`今天 ${todays.length} 条`, `${todays.length} today`)}{bad > 0 ? <Text color="error">{tr(`，${bad} 条要留意`, `, ${bad} to watch`)}</Text> : ''}</Text></Box>
+      {IconButton('fold-events-trouble-icon', 'filter', onlyTrouble ? tr('看全部', 'Show all') : tr('只看要留意的', 'Only what needs a look'), () => act.fold('events-trouble'), onlyTrouble ? '#3b8cf5' : undefined)}
+      <Button key="fold-events-trouble" label={onlyTrouble ? tr('正在只看要留意的，点一下看全部', 'Showing only what needs a look; press for all') : tr('只看要留意的', 'Only what needs a look')} plain dimColor={!onlyTrouble} onPress={() => act.fold('events-trouble')}><Text color={onlyTrouble ? 'suggestion' : undefined}>{tr('只看要留意', 'Needs a look')}</Text></Button>
+      {IconButton('quiet-icon', v.isQuiet ? 'quiet' : 'bell', v.isQuiet ? tr('通知已关', 'Notifications off') : tr('通知已开', 'Notifications on'), () => act.quiet())}
+      <Button key="quiet" label={v.isQuiet ? tr('通知已关，点一下打开', 'Notifications off; press to turn on') : tr('通知已开，点一下关闭', 'Notifications on; press to turn off')} plain dimColor={v.isQuiet} onPress={() => { void act.quiet() }}>{v.isQuiet ? tr('通知：关', 'Notify: off') : tr('通知：开', 'Notify: on')}</Button>
     </Box>,
-    ...(hosts.length === 0 ? [<Box flexDirection="column" alignItems="center" rowGap="sm" paddingY="xl" width="100%">{Svg && <Svg source={doneSvg(56, false)} width={56} height={56} alt="" />}<Text weight="semibold">{onlyTrouble ? '最近三天没有要留意的' : '最近三天没有动静'}</Text><Text dimColor size="footnote">服务器出问题、修复有进展时都会记在这里</Text></Box>] : hosts.map((h, n) => Drawer(h.host, h.threads, n === 0))),
+    ...(hosts.length === 0 ? [<Box flexDirection="column" alignItems="center" rowGap="sm" paddingY="xl" width="100%">{Svg && <Svg source={doneSvg(56, false)} width={56} height={56} alt="" />}<Text weight="semibold">{onlyTrouble ? tr('最近三天没有要留意的', 'Nothing needed a look in three days') : tr('最近三天没有动静', 'Quiet for three days')}</Text><Text dimColor size="footnote">{tr('服务器出问题、修复有进展时都会记在这里', 'Server trouble and fixes on their way show up here')}</Text></Box>] : hosts.map((h, n) => Drawer(h.host, h.threads, n === 0))),
   ]
 }

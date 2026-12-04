@@ -2,9 +2,13 @@ import { expect, test } from 'claude-code/testing'
 import { judge } from '../hooks/judge'
 import type { Incident } from '../hooks/incidents'
 import { begin, check, cmd, configText, hello, HOME, log, OPEN, target, trace, world } from './world'
+import { setLang } from '../hooks/i18n'
+
+// These read the Chinese words; English is checked where a test says so.
+setLang('zh')
 
 const files = { [`${HOME}/config.json`]: configText([target({ test: 'python3 -m unittest' })]) }
-const github = { files, remote: 'https://github.com/me/shop.git', ssh: { 'school-linux': [[hello() + log(1, trace(5))]] } }
+const github = { files, remote: 'https://github.com/me/shop.git', ssh: { 'web-1': [[hello() + log(1, trace(5))]] } }
 
 test('a fix is proven by running the tests, reviewed by a second Claude, then opened as a PR', async ($, on) => {
   const w = world(on, { ...github, answer: { outcome: 'fixed', summary: '谢谢 @octocat，空购物车返回 0' } })
@@ -19,7 +23,7 @@ test('a fix is proven by running the tests, reviewed by a second Claude, then op
   expect(made.body).toContain('新测试在修复前失败，修复后通过')
   // A mention would notify a stranger.
   expect(made.body).not.toContain('@octocat')
-  expect(made.body).not.toMatch(/school-linux|shop-a/)
+  expect(made.body).not.toMatch(/web-1|shop-a/)
   const [i] = w.state().incidents
   expect(i).toMatchObject({ proof: 'proven', review: { isOk: true }, pr: { number: 7, checks: 'pass' }, verdict: { size: 'small', reasons: [] } })
 })

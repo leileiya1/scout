@@ -5,6 +5,7 @@ import type { Pr } from './github'
 import { judge, type Change, type Verdict } from './judge'
 import type { Finding } from './log'
 import { idOf, type Cursor, type Target } from './targets'
+import { t } from './i18n'
 
 export type Status = 'waiting' | 'fixing' | 'pushed' | 'analysed' | 'failed'
 // One place an incident was seen: how often, when last, and which commit ran there.
@@ -96,11 +97,11 @@ export function retry(i: Incident) {
   i.step = ''
   if (i.pr && i.opinion) {
     if (i.attempts < MAX_ATTEMPTS) i.status = 'waiting'
-    else keepPr(i, '重改中断了两次，没有再自动重试')
+    else keepPr(i, t('重改中断了两次，没有再自动重试', 'The rework was cut off twice; not tried again'))
     return
   }
   i.status = i.attempts >= MAX_ATTEMPTS ? 'failed' : 'waiting'
-  if (i.status === 'failed') i.note = '修复中断了两次，没有再自动重试'
+  if (i.status === 'failed') i.note = t('修复中断了两次，没有再自动重试', 'The fix was cut off twice; not tried again')
 }
 
 // Left alone from now on, or not any more. Not while Claude is at it, nor with a pull request open: that is closed instead.
@@ -148,9 +149,11 @@ const hit = (i: Incident, at: string) => {
   i.hits = [...(i.hits ?? []).filter(h => t - h < DAY_MS), t].slice(-500)
 }
 
+// Kept in the record in one language, as part of the key; said in the person's when shown.
 const nameOf = (f: Finding) => (f.kind === 'crash' ? f.error : f.isOutOfMemory ? '内存超限' : `异常退出 ${f.code}`)
+export const sayName = (name: string) => name === '内存超限' ? t('内存超限', 'out of memory') : name.replace(/^异常退出 (\d+)$/, (all, code: string) => t(all, `exited with ${code}`))
 
-export const titleOf = (i: Incident) => i.title || (i.finding.kind === 'crash' ? `${i.name} ${i.finding.file}:${i.finding.line}` : `${i.places[0]!.split('/')[1]} ${i.name}`)
+export const titleOf = (i: Incident) => i.title || (i.finding.kind === 'crash' ? `${i.name} ${i.finding.file}:${i.finding.line}` : `${i.places[0]!.split("/")[1]} ${sayName(i.name)}`)
 
 // One code error is one incident however many servers show it; a stopped container is its own.
 export function record(book: Book, target: Target, finding: Finding): { incident: Incident; isNew: boolean } {
@@ -174,7 +177,7 @@ export function record(book: Book, target: Target, finding: Finding): { incident
       const title = known.title
       known.finding = finding
       startOver(known)
-      Object.assign(known, { title, deploy: { ...d, state: 'regressed' }, regressions: times }, times > 1 ? { status: 'failed', note: '修复上线后又出现了第二次，没有再自动修' } : {})
+      Object.assign(known, { title, deploy: { ...d, state: 'regressed' }, regressions: times }, times > 1 ? { status: 'failed', note: t('修复上线后又出现了第二次，没有再自动修', 'It came back a second time after the fix went out; not fixed again') } : {})
       return { incident: known, isNew: false }
     }
     // A fix that is out waits for its deploy. Anything else is worth another look once new code is running.
@@ -210,7 +213,7 @@ export function takeNext(book: Book, now: number, perHour = MAX_PER_HOUR): Incid
   if (!next) return null
   next.status = 'fixing'
   next.attempts++
-  next.step = '准备代码'
+  next.step = t('准备代码', 'Getting the code')
   book.starts.push(now)
   return next
 }

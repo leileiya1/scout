@@ -10,8 +10,8 @@ claude plugin test "$from" </dev/null | tail -3
 
 rm -rf "$to.new"
 mkdir -p "$to.new/.claude-plugin" "$to.new/aiops-watch/.claude-plugin"
-cp -R "$from/hooks" "$from/README.md" "$to.new/aiops-watch/"
-cp "$from/.claude-plugin/plugin.json" "$to.new/aiops-watch/.claude-plugin/"
+cp -R "$from/hooks" "$from/README.md" "$from/README.zh-CN.md" "$from/LICENSE" "$to.new/aiops-watch/"
+cp "$from/.claude-plugin/plugin.json" "$from/.claude-plugin/icon.svg" "$to.new/aiops-watch/.claude-plugin/"
 cat > "$to.new/.claude-plugin/marketplace.json" <<'J'
 { "name": "scout-local", "owner": { "name": "local" }, "plugins": [{ "name": "aiops-watch", "source": "./aiops-watch", "description": "Scout: servers, containers and their fixes" }] }
 J

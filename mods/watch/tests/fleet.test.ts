@@ -2,6 +2,10 @@ import { expect, test } from 'claude-code/testing'
 import { createSampler, knownServers } from '../hooks/metrics'
 import { statusText } from '../hooks/view'
 import { begin, configText, hello, HOME, NOW, OPEN, target, trace, log, world } from './world'
+import { setLang } from '../hooks/i18n'
+
+// These read the Chinese words; English is checked where a test says so.
+setLang('zh')
 
 const pane = (surface: 'desktop' | 'terminal', bodyColumns = 68) => ({
   surface, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch',
@@ -26,7 +30,7 @@ Host code
   HostName gitlab.com
 Host *
   ServerAliveInterval 30
-Host school-linux
+Host web-1
   HostName 10.0.0.17
   User me
   IdentityFile ~/.ssh/id_ed25519
@@ -66,7 +70,7 @@ for (const [from, to] of [['Up 3 weeks (healthy)', '已运行 3 周'], ['Up Abou
 }
 
 test('the ssh config gives servers by name: no code hosts, no patterns, nothing that reads as an option', () => {
-  expect(knownServers(SSH_CONFIG).map(k => [k.name, k.address])).toEqual([['school-linux', '10.0.0.17'], ['lab', '10.0.0.18'], ['lab-2', 'lab.example.com']])
+  expect(knownServers(SSH_CONFIG).map(k => [k.name, k.address])).toEqual([['web-1', '10.0.0.17'], ['lab', '10.0.0.18'], ['lab-2', 'lab.example.com']])
   expect(knownServers('Host a\n HostName 10.0.0.1\nHost b\n HostName 10.0.0.1\n')).toEqual([{ name: 'b', names: ['a', 'b'], address: '10.0.0.1' }])
   expect(knownServers('')).toEqual([])
 })
@@ -77,33 +81,34 @@ test('servers in the ssh config are listed and left alone until pressed; then ev
   await $.session.start(begin)
   await w.clock.advance(60_000)
   const ui = await $.ui.mount(pane('desktop'))
-  expect(await ui.find(text('^school-linux$'))).toBeDefined()
-  expect(await ui.find(text('以后自动连接'))).toBeDefined()
+  expect(await ui.find(text('^web-1$'))).toBeDefined()
+  // First met in English, the default.
+  expect(await ui.find(text('reconnects by itself'))).toBeDefined()
   expect(await ui.find({ key: 'connect-code' })).toBeUndefined()
   expect(w.ssh).toHaveLength(0)
-  await ui.press({ key: 'connect-school-linux' })
+  await ui.press({ key: 'connect-web-1' })
   await w.clock.advance(1000)
-  expect(JSON.parse(w.files.get(`${HOME}/config.json`)!).hosts).toEqual(['school-linux'])
-  expect(w.ssh.map(s => s.host)).toEqual(['school-linux'])
-  expect(await ui.find({ key: 'connect-school-linux' })).toBeUndefined()
-  for (const says of ['2 个运行中', '^250%$', '^540 MB$', '^30%$']) expect(await ui.find(text(says))).toBeDefined()
-  await ui.press({ key: 'box-school-linux/shop-api' })
-  expect(await ui.find(text('已运行 3 周'))).toBeDefined()
-  expect(await ui.find({ key: 'box-school-linux/old-job' })).toBeUndefined()
-  await ui.press({ key: 'stopped-school-linux' })
-  await ui.press({ key: 'box-school-linux/old-job' })
-  expect(await ui.find(text('退出码 137，2 天前'))).toBeDefined()
+  expect(JSON.parse(w.files.get(`${HOME}/config.json`)!).hosts).toEqual(['web-1'])
+  expect(w.ssh.map(s => s.host)).toEqual(['web-1'])
+  expect(await ui.find({ key: 'connect-web-1' })).toBeUndefined()
+  for (const says of ['2 running', '^250%$', '^540 MB$', '^30%$']) expect(await ui.find(text(says))).toBeDefined()
+  await ui.press({ key: 'box-web-1/shop-api' })
+  expect(await ui.find(text('up 3 weeks'))).toBeDefined()
+  expect(await ui.find({ key: 'box-web-1/old-job' })).toBeUndefined()
+  await ui.press({ key: 'stopped-web-1' })
+  await ui.press({ key: 'box-web-1/old-job' })
+  expect(await ui.find(text('exit code 137, 2 days ago'))).toBeDefined()
   // Looking at a server starts no Claude and says nothing to this one.
   expect(w.claude).toHaveLength(0)
   expect(w.seen.prompts).toBe(0)
-  await ui.press({ key: 'disconnect-school-linux' })
+  await ui.press({ key: 'disconnect-web-1' })
   await w.clock.advance(1000)
   expect(JSON.parse(w.files.get(`${HOME}/config.json`)!).hosts).toEqual([])
-  expect(await ui.find({ key: 'connect-school-linux' })).toBeDefined()
+  expect(await ui.find({ key: 'connect-web-1' })).toBeDefined()
   await ui.unmount()
 })
 
-for (const [answer, says, isKept] of [[['', 255], '连不上。请先在终端运行一次 ssh lab', false], [['Darwin\n', 0], '不是 Linux', false], [['Linux\n', 0], '用不了 docker', true]] as const) {
+for (const [answer, says, isKept] of [[['', 255], 'Cannot connect. Run ssh lab once', false], [['Darwin\n', 0], 'Not a Linux server', false], [['Linux\n', 0], 'No docker or podman', true]] as const) {
   test(`connecting says what is wrong: ${says}`, async ($, on) => {
     const w = world(on, { files: files(), reach: { lab: answer } })
     await $.session.start(begin)
@@ -118,29 +123,29 @@ for (const [answer, says, isKept] of [[['', 255], '连不上。请先在终端�
 }
 
 test('a container gets its code folder in the panel, and is watched from then on', async ($, on) => {
-  const w = world(on, { files: files(configText([], { hosts: ['school-linux'] })) })
+  const w = world(on, { files: files(configText([], { hosts: ['web-1'] })) })
   w.quiet.push('~\n' + sample(100, 900, BOXES, USE))
   await $.session.start(begin)
   await w.clock.advance(1000)
   const ui = await $.ui.mount(pane('desktop'))
-  await ui.press({ key: 'box-school-linux/shop-api' })
-  await ui.input({ key: 'link-school-linux/shop-api', kind: 'submit', text: '~/code/shop -- python3 -m unittest' })
+  await ui.press({ key: 'box-web-1/shop-api' })
+  await ui.input({ key: 'link-web-1/shop-api', kind: 'submit', text: '~/code/shop -- python3 -m unittest' })
   await w.clock.advance(1000)
-  expect(JSON.parse(w.files.get(`${HOME}/config.json`)!)).toMatchObject({ hosts: ['school-linux'], targets: [{ host: 'school-linux', container: 'shop-api', repo: '/h/code/shop', test: 'python3 -m unittest' }] })
+  expect(JSON.parse(w.files.get(`${HOME}/config.json`)!)).toMatchObject({ hosts: ['web-1'], targets: [{ host: 'web-1', container: 'shop-api', repo: '/h/code/shop', test: 'python3 -m unittest' }] })
   expect(await ui.find(text('代码在 /h/code/shop'))).toBeDefined()
   await ui.unmount()
 })
 
 test('measures move when they come, once; any later drawing of them stands still, and nothing new draws nothing', async ($, on) => {
-  const w = world(on, { files: files(configText([], { hosts: ['school-linux', 'lab'] })) })
+  const w = world(on, { files: files(configText([], { hosts: ['web-1', 'lab'] })) })
   w.quiet.push('~\n' + sample(100, 900, BOXES, USE) + sample(130, 970, BOXES, USE))
   await $.session.start(begin)
   await w.clock.advance(1)
   const ui = await $.ui.mount(pane('desktop'))
-  await ui.press({ key: 'machine-school-linux' })
+  await ui.press({ key: 'machine-web-1' })
   expect(JSON.stringify(await ui.drawn())).toContain('@keyframes t')
   await w.clock.advance(1000)
-  await ui.press({ key: 'stopped-school-linux' })
+  await ui.press({ key: 'stopped-web-1' })
   expect(await ui.find(text('^250%$'))).toBeDefined()
   expect(JSON.stringify(await ui.drawn())).not.toContain('@keyframes')
   await w.clock.advance(20_000)
@@ -156,12 +161,12 @@ test('a server put to rest keeps what is watched on it, and goes on from there w
   await $.session.start(begin)
   await w.clock.advance(1000)
   const ui = await $.ui.mount(pane('desktop'))
-  await ui.press({ key: 'disconnect-school-linux' })
+  await ui.press({ key: 'disconnect-web-1' })
   await w.clock.advance(1000)
-  expect(config()).toMatchObject({ hosts: ['lab'], resting: ['school-linux'], targets: [{ container: 'shop-a' }] })
-  expect(await ui.find({ key: 'machine-school-linux' })).toBeUndefined()
+  expect(config()).toMatchObject({ hosts: ['lab'], resting: ['web-1'], targets: [{ container: 'shop-a' }] })
+  expect(await ui.find({ key: 'machine-web-1' })).toBeUndefined()
   expect(w.ssh).toHaveLength(2)
-  await ui.press({ key: 'connect-school-linux' })
+  await ui.press({ key: 'connect-web-1' })
   await w.clock.advance(1000)
   expect(config().resting).toEqual([])
   expect(w.ssh.at(-1)?.script).toContain('follow shop-a')
@@ -169,7 +174,7 @@ test('a server put to rest keeps what is watched on it, and goes on from there w
 })
 
 test('what is nearly full or unhealthy is put on top', async ($, on) => {
-  const w = world(on, { files: files(configText([], { hosts: ['school-linux'] })) })
+  const w = world(on, { files: files(configText([], { hosts: ['web-1'] })) })
   w.quiet.push('~\n' + sample(1, 9, ['shop-api|running|Up 1 hour (unhealthy)|shop:1'], [], 100000))
   await $.session.start(begin)
   await w.clock.advance(1000)
@@ -180,8 +185,8 @@ test('what is nearly full or unhealthy is put on top', async ($, on) => {
 
 test('a window that does not listen shows what the other last saw', async ($, on) => {
   const stats = feed(sample(100, 900, BOXES, USE))
-  const live = { at: NOW - 5000, machines: [{ host: 'school-linux', state: '已连接', isUp: true, isLost: false, boxes: [], stats }] }
-  const w = world(on, { files: { ...files(configText([], { hosts: ['school-linux'] })), [`${HOME}/live.json`]: JSON.stringify(live) }, isLocked: true })
+  const live = { at: NOW - 5000, machines: [{ host: 'web-1', state: '已连接', isUp: true, isLost: false, boxes: [], stats }] }
+  const w = world(on, { files: { ...files(configText([], { hosts: ['web-1'] })), [`${HOME}/live.json`]: JSON.stringify(live) }, isLocked: true })
   await $.session.start(begin)
   await w.clock.advance(1000)
   const ui = await $.ui.mount(pane('desktop'))
@@ -191,7 +196,7 @@ test('a window that does not listen shows what the other last saw', async ($, on
 })
 
 test('a terminal has the same page in characters', async ($, on) => {
-  const w = world(on, { files: files(configText([], { hosts: ['school-linux'] })) })
+  const w = world(on, { files: files(configText([], { hosts: ['web-1'] })) })
   w.quiet.push('~\n' + sample(100, 900, BOXES, USE))
   await $.session.start(begin)
   await w.clock.advance(1000)
@@ -202,7 +207,7 @@ test('a terminal has the same page in characters', async ($, on) => {
 })
 
 test('a fix judged already stays so while GitHub works out anew whether it can be merged', async ($, on) => {
-  const w = world(on, { files: { [`${HOME}/config.json`]: configText([target({ test: 't' })]) }, remote: 'https://github.com/me/shop.git', ssh: { 'school-linux': [[hello() + log(1, trace(5))]] }, github: [OPEN, { ...OPEN, mergeable: 'UNKNOWN' }] })
+  const w = world(on, { files: { [`${HOME}/config.json`]: configText([target({ test: 't' })]) }, remote: 'https://github.com/me/shop.git', ssh: { 'web-1': [[hello() + log(1, trace(5))]] }, github: [OPEN, { ...OPEN, mergeable: 'UNKNOWN' }] })
   await $.session.start(begin)
   await w.clock.advance(60_000)
   expect(w.state().incidents[0].verdict.size).toBe('small')

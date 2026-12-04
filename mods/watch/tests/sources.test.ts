@@ -1,6 +1,10 @@
 import { expect, test } from 'claude-code/testing'
 import { parseAdd, parseConfig, watchScript } from '../hooks/targets'
 import { begin, cmd, configText, HOME, log, NOW, trace, world } from './world'
+import { setLang } from '../hooks/i18n'
+
+// These read the Chinese words; English is checked where a test says so.
+setLang('zh')
 
 const at = (n: number) => `2026-12-04T10:00:00.${String(n).padStart(9, '0')}Z`
 
@@ -68,14 +72,14 @@ test('the first time, a welcome with the person\'s own servers to connect; it ca
   await w.clock.advance(1000)
   const pane = { surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch', props: { title: 'Scout', isFocused: false, bodyColumns: 68, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} } }
   const ui = await $.ui.mount(pane)
-  expect(await ui.find({ type: 'Text', text: /欢迎使用 Scout/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Welcome to Scout/ })).toBeDefined()
   await ui.press({ key: 'connect-lab' })
   await w.clock.advance(1000)
-  expect(await ui.find({ type: 'Text', text: /欢迎使用 Scout/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Welcome to Scout/ })).toBeUndefined()
   await ui.press({ key: 'fold-settings' })
   await ui.press({ key: 'fold-welcome' })
-  expect(await ui.find({ type: 'Text', text: /欢迎使用 Scout/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Welcome to Scout/ })).toBeDefined()
   await ui.press({ key: 'fold-welcome' })
-  expect(await ui.find({ type: 'Text', text: /欢迎使用 Scout/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Welcome to Scout/ })).toBeUndefined()
   await ui.unmount()
 })

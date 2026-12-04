@@ -1,12 +1,16 @@
 import { expect, test } from 'claude-code/testing'
 import { begin, cmd, configText, hello, HOME, log, NOW, OPEN, target, trace, world } from './world'
+import { setLang } from '../hooks/i18n'
+
+// These read the Chinese words; English is checked where a test says so.
+setLang('zh')
 
 const pane = (surface: 'desktop' | 'terminal' | 'vscode' | 'mobile', bodyColumns: number, placement: 'dock' | 'widget' = 'dock') => ({
   surface, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch',
   props: { title: 'Scout', isFocused: false, bodyColumns, placement, scroll: { offset: 0, bodyRows: 40 }, view: {} },
 })
 const files = { [`${HOME}/config.json`]: configText([target({ test: 'python3 -m unittest' }), target({ host: 'lab-2', container: 'shop-b' })]) }
-const busy = { files, remote: 'https://github.com/me/shop.git', ssh: { 'school-linux': [[hello() + '~\n' + log(1, trace(5))]] } }
+const busy = { files, remote: 'https://github.com/me/shop.git', ssh: { 'web-1': [[hello() + '~\n' + log(1, trace(5))]] } }
 const gone = (text: string) => ({ type: 'Text' as const, text: new RegExp(text) })
 
 for (const [surface, columns] of [['desktop', 150], ['desktop', 100], ['desktop', 45], ['terminal', 60], ['vscode', 60]] as const) {
@@ -75,7 +79,7 @@ test('forty servers: trouble on top with its reason, the rest one square each, u
 test('a project can be looked at alone', async ($, on) => {
   const two = [target({ test: 't' }), target({ host: 'lab-2', container: 'shop-b', repo: '/code/member', test: 't' })]
   const w = world(on, { files: { [`${HOME}/config.json`]: configText(two) }, remote: 'https://github.com/me/shop.git',
-    ssh: { 'school-linux': [[hello() + log(1, trace(5))]], 'lab-2': [[hello('shop-b') + log(1, trace(9), 'shop-b')]] } })
+    ssh: { 'web-1': [[hello() + log(1, trace(5))]], 'lab-2': [[hello('shop-b') + log(1, trace(9), 'shop-b')]] } })
   await $.session.start(begin)
   await w.clock.advance(120_000)
   const ui = await $.ui.mount(pane('desktop', 45))
@@ -130,7 +134,7 @@ test('a PR still waiting is shown even when nothing is watched any more', async 
   const w = world(on, busy)
   await $.session.start(begin)
   await w.clock.advance(60_000)
-  await $.command.run(cmd('remove school-linux shop-a'))
+  await $.command.run(cmd('remove web-1 shop-a'))
   await $.command.run(cmd('remove lab-2 shop-b'))
   const ui = await $.ui.mount(pane('desktop', 45))
   expect(await ui.find({ key: 'merge-1' })).toBeDefined()
@@ -215,12 +219,12 @@ test('minimised on the desktop it is one line', async ($, on) => {
 })
 
 test('where servers are connected already the panel comes up small, and they connect by themselves', async ($, on) => {
-  const w = world(on, { files: { [`${HOME}/config.json`]: configText([], { hosts: ['school-linux', 'lab'] }) } })
+  const w = world(on, { files: { [`${HOME}/config.json`]: configText([], { hosts: ['web-1', 'lab'] }) } })
   await $.session.start(begin)
   await $.session.attach({ surface: 'desktop', clientId: 'a' })
   await w.clock.advance(1000)
   expect(w.seen.placed).toEqual(['widget'])
-  expect(w.ssh.map(s => s.host).sort()).toEqual(['lab', 'school-linux'])
+  expect(w.ssh.map(s => s.host).sort()).toEqual(['lab', 'web-1'])
 })
 
 test('small, trouble on a server is a red dot and its name; one break that mends at once is not', async ($, on) => {

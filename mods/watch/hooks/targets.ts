@@ -1,4 +1,5 @@
 import { SAMPLER } from './metrics'
+import { t, type Lang } from './i18n'
 
 // What to watch. One file in the person's home, never in a project: a cloned repository cannot add a server.
 // A container by default (Docker, or Podman where there is no Docker); `source` makes it a systemd service or a log file,
@@ -8,9 +9,9 @@ export type Target = Readonly<{ host: string; container: string; repo: string; r
 // `hosts` are servers to look at, `resting` those left alone for now; a target is a container there whose errors are also fixed.
 // `isQuiet`: no notifications. `fixesPerHour`: how many fixes may start in an hour. `autoMerge`: code folders whose small
 // fixes are merged without a press, and since when (trust.ts). `muted`: containers ("host/name") whose news is not notified.
-export type Config = Readonly<{ isPaused: boolean; isQuiet: boolean; model: string; fixesPerHour: number; autoMerge: readonly string[]; autoSince: Readonly<Record<string, number>>; muted: readonly string[]; hosts: readonly string[]; resting: readonly string[]; targets: readonly Target[] }>
+export type Config = Readonly<{ lang: Lang; isPaused: boolean; isQuiet: boolean; model: string; fixesPerHour: number; autoMerge: readonly string[]; autoSince: Readonly<Record<string, number>>; muted: readonly string[]; hosts: readonly string[]; resting: readonly string[]; targets: readonly Target[] }>
 
-export const USAGE = '/scout add <服务器> <容器 | service:服务名 | file:/日志路径> <代码目录> [root=/app] [name=名字] [-- 测试命令]'
+export const usage = () => t('/scout add <服务器> <容器 | service:服务名 | file:/日志路径> <代码目录> [root=/app] [name=名字] [-- 测试命令]', '/scout add <server> <container | service:unit | file:/log/path> <code folder> [root=/app] [name=name] [-- test command]')
 
 const UNIT = /^[A-Za-z0-9@_.:-]{1,100}$/
 const LOG = /^\/[A-Za-z0-9_.@\/-]{1,300}$/
@@ -20,7 +21,7 @@ export const SHIM = `command -v docker >/dev/null 2>&1 || { command -v podman >/
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/
 const PATH = /^\/[^\0\n]{1,400}$/
 export const ROOT = /^\/[A-Za-z0-9_./-]{1,200}$/
-const EMPTY: Config = { isPaused: false, isQuiet: false, fixesPerHour: 5, autoMerge: [], autoSince: {}, muted: [], model: 'sonnet', hosts: [], resting: [], targets: [] }
+const EMPTY: Config = { lang: 'en', isPaused: false, isQuiet: false, fixesPerHour: 5, autoMerge: [], autoSince: {}, muted: [], model: 'sonnet', hosts: [], resting: [], targets: [] }
 
 export const idOf = (t: Pick<Target, 'host' | 'container'>) => `${t.host}/${t.container}`
 
@@ -49,7 +50,7 @@ export function parseConfig(text: string | null): Config | null {
     const autoMerge = (Array.isArray(raw.autoMerge) ? raw.autoMerge : []) as unknown[]
     if (!autoMerge.every(r => typeof r === 'string' && PATH.test(r))) return null
     const muted = (Array.isArray(raw.muted) ? raw.muted : []).filter((m: unknown) => typeof m === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$/.test(m)) as string[]
-    return { isPaused: raw.isPaused === true, isQuiet: raw.isQuiet === true, fixesPerHour, autoMerge: [...new Set(autoMerge as string[])], autoSince: Object.fromEntries(Object.entries(raw.autoSince ?? {}).filter(([r, at]) => PATH.test(r) && Number.isSafeInteger(at))) as Record<string, number>, muted: [...new Set(muted)], model, hosts: [...new Set(hosts as string[])], resting: [...new Set(resting as string[])], targets: targets as Target[] }
+    return { lang: raw.lang === 'zh' ? 'zh' : 'en', isPaused: raw.isPaused === true, isQuiet: raw.isQuiet === true, fixesPerHour, autoMerge: [...new Set(autoMerge as string[])], autoSince: Object.fromEntries(Object.entries(raw.autoSince ?? {}).filter(([r, at]) => PATH.test(r) && Number.isSafeInteger(at))) as Record<string, number>, muted: [...new Set(muted)], model, hosts: [...new Set(hosts as string[])], resting: [...new Set(resting as string[])], targets: targets as Target[] }
   } catch {
     return null
   }

@@ -1,5 +1,5 @@
 import type { EngineInterface, Register } from 'claude-code'
-import { askAll, close, diffOf, DOING, DONE, fetchDiff, merge, undo, type Kind } from './actions'
+import { askAll, close, diffOf, doing, done, fetchDiff, merge, undo, type Kind } from './actions'
 import { readText, reported, unconnected, writeText } from './around'
 import { adviceOf, askClaude, dropAdvice, offer } from './ask'
 import { audit, auditOf, changed, type Who } from './audit'
@@ -11,7 +11,7 @@ import { sendDigest } from './digest'
 import { discover, foundOf } from './discover'
 import { dropProbe, plan, probesOf, run as runProbe, send as sendProbe } from './probe'
 import { fix } from './fix'
-import { canStartOver, emptyBook, ignore, keepPr, openBook, record, retry, sendBack, standing, startOver, takeNext, titleOf, type Book, type Incident } from './incidents'
+import { canStartOver, emptyBook, ignore, keepPr, openBook, record, retry, sendBack, standing, startOver, takeNext, sayName, titleOf, type Book, type Incident } from './incidents'
 import { createReader } from './log'
 import { machinesOf as xmachinesOf, runningOf } from './machines'
 import { autoMerges, followDeploys } from './autopilot'
@@ -23,6 +23,7 @@ import { drawBand, drawPhone } from './phone'
 import { describe, groups, openedOf, type Act, type Machine, type Tab, type View } from './view'
 import { earned, toggleAuto } from './trust'
 import { allHosts, idOf, parseConfig, sshArgv, watchScript, type Config, type Target } from './targets'
+import { setLang, t } from './i18n'
 
 const PANE = 'aiops-watch'
 const MAX_LINE = 4096
@@ -85,7 +86,7 @@ function save($: EngineInterface) {
     if (text === saved) return
     await writeText($, home, 'state.json', text)
     saved = text
-  }).catch(() => { problem = '记录写不进 ~/.aiops-watch，请检查磁盘' })
+  }).catch(() => { problem = t('记录写不进 ~/.aiops-watch，请检查磁盘', 'Cannot write to ~/.aiops-watch; check the disk') })
   return saving
 }
 
@@ -93,7 +94,7 @@ async function follow($: EngineInterface, host: string, targets: readonly Target
   while (!me.isStopped) {
     me.readers = new Map(targets.map(t => [idOf(t), createReader(t.root, book.cursors[idOf(t)])]))
     const began = await $.clock.now()
-    me.state = '连接中'
+    me.state = t('连接中', 'connecting')
     const ssh = $.process.spawn({ argv: sshArgv(host), input: watchScript(targets, book.cursors) })
     me.stop = () => void ssh.return({ code: null, signal: null })
     let beats = 0
@@ -110,7 +111,7 @@ async function follow($: EngineInterface, host: string, targets: readonly Target
             me.state = 'up'
             // By the second one the backlog of a break has been read.
             if (++beats === 2 && missed > 0) {
-              $.ui.toast(`Scout：你不在时出了 ${missed} 个新异常，正在处理`)
+              $.ui.toast(t(`Scout：你不在时出了 ${missed} 个新异常，正在处理`, `Scout: ${missed} new error${missed === 1 ? '' : 's'} while you were away, being handled`))
               missed = 0
             }
             continue
@@ -127,7 +128,7 @@ async function follow($: EngineInterface, host: string, targets: readonly Target
           hasFound = true
           const { incident, isNew } = record(book, target, finding)
           if (isNew && finding.at < startedAt) missed++
-          else if (isNew) $.ui.toast(`Scout：${incident.places[0]} 出现 ${incident.name}，后台处理中`)
+          else if (isNew) $.ui.toast(t(`Scout：${incident.places[0]} 出现 ${sayName(incident.name)}，后台处理中`, `Scout: ${sayName(incident.name)} in ${incident.places[0]}, being handled`))
         }
         // Reading positions alone are saved by the tick, not for every line of a busy log.
         if (hasFound) {
@@ -143,7 +144,7 @@ async function follow($: EngineInterface, host: string, targets: readonly Target
     for (const [id, reader] of me.readers) book.cursors[id] = reader.cursor()
     if ((await $.clock.now()) - began > 60_000) me.failures = 0
     const wait = RETRY_MS[Math.min(me.failures++, RETRY_MS.length - 1)]!
-    me.state = `断开，${wait / 1000} 秒后重连`
+    me.state = t(`断开，${wait / 1000} 秒后重连`, `disconnected, retrying in ${wait / 1000} s`)
     const nap = new AbortController()
     me.wake = () => nap.abort()
     await $.clock.sleep(wait, { signal: nap.signal }).catch(() => {})
@@ -164,15 +165,16 @@ function stopServer(host: string) {
 // Bring the connections in line with the file, which any window may have changed.
 async function reconcile($: EngineInterface) {
   const next = parseConfig(await readText($, `${home}/config.json`))
-  problem = next ? '' : '~/.aiops-watch/config.json 格式不对，已停止监听'
+  problem = next ? '' : t('~/.aiops-watch/config.json 格式不对，已停止监听', '~/.aiops-watch/config.json is not valid; watching stopped')
   config = next
+  setLang(next?.lang)
   const wanted = new Map(next && !next.isPaused ? allHosts(next).map(host => [host, next.targets.filter(t => t.host === host)]) : [])
   for (const [host, server] of [...servers]) if (JSON.stringify(wanted.get(host)) !== server.signature) stopServer(host)
   for (const [host, targets] of wanted) {
     if (servers.has(host)) continue
-    const me: Server = { signature: JSON.stringify(targets), state: '连接中', failures: 0, readers: new Map(), sampler: createSampler(), isStopped: false, stop: () => {}, wake: () => {} }
+    const me: Server = { signature: JSON.stringify(targets), state: t('连接中', 'connecting'), failures: 0, readers: new Map(), sampler: createSampler(), isStopped: false, stop: () => {}, wake: () => {} }
     servers.set(host, me)
-    follow($, host, targets, me).catch(() => { me.state = '监听出错，已停止' })
+    follow($, host, targets, me).catch(() => { me.state = t('监听出错，已停止', 'watching failed and stopped') })
   }
   await save($)
 }
@@ -202,7 +204,7 @@ async function work($: EngineInterface) {
   if (isFixing || !config || config.isPaused) return
   const incident = takeNext(book, await $.clock.now(), config.fixesPerHour)
   if (!incident) return
-  audit('claude', `开始修复 #${incident.id}`, titleOf(incident), incident.opinion ? `按你的意见重改：${incident.opinion}` : `${incident.places.join('、')}，模型 ${config.model}`)
+  audit('claude', t(`开始修复 #${incident.id}`, `Started fixing #${incident.id}`), titleOf(incident), incident.opinion ? t(`按你的意见重改：${incident.opinion}`, `reworking as you asked: ${incident.opinion}`) : t(`${incident.places.join('、')}，模型 ${config.model}`, `${incident.places.join(', ')}, model ${config.model}`))
   isFixing = true
   try {
     await save($)
@@ -212,9 +214,9 @@ async function work($: EngineInterface) {
     })
     if (!incident.opinion) Object.assign(incident, result, { step: '', isAsked: false })
     else if (result.status === 'pushed') Object.assign(incident, result, { step: '', isAsked: false, opinion: '', trouble: '' })
-    else keepPr(incident, `没有按意见改成：${result.note}`)
+    else keepPr(incident, t(`没有按意见改成：${result.note}`, `Could not make the change you asked: ${result.note}`))
     tell($, incident)
-    audit('claude', incident.pr ? `修好了，开了 PR #${incident.pr.number}` : incident.status === 'pushed' ? '修好了，推送了分支' : incident.status === 'analysed' ? '分析完了，不是代码问题' : '没修好', titleOf(incident), incident.trouble || incident.note)
+    audit('claude', incident.pr ? t(`修好了，开了 PR #${incident.pr.number}`, `Fixed, opened PR #${incident.pr.number}`) : incident.status === 'pushed' ? t('修好了，推送了分支', 'Fixed, pushed a branch') : incident.status === 'analysed' ? t('分析完了，不是代码问题', 'Analysed: not a code problem') : t('没修好', 'Not fixed'), titleOf(incident), incident.trouble || incident.note)
   } catch {
     retry(incident)
   } finally {
@@ -239,7 +241,7 @@ async function lead($: EngineInterface) {
         const now = await $.clock.now()
         const opened = openBook(await readText($, `${home}/state.json`), now)
         if (!opened) {
-          problem = '~/.aiops-watch/state.json 读不懂，请移走它再重开 Claude'
+          problem = t('~/.aiops-watch/state.json 读不懂，请移走它再重开 Claude', 'Cannot read ~/.aiops-watch/state.json; move it away and restart Claude')
           break
         }
         book = opened
@@ -262,7 +264,7 @@ async function lead($: EngineInterface) {
         void work($)
       }
     } catch {
-      problem = '无法取得监听锁'
+      problem = t('无法取得监听锁', 'Could not take the listening lock')
     }
     tick?.cancel()
     for (const host of [...servers.keys()]) stopServer(host)
@@ -292,7 +294,7 @@ async function begin($: EngineInterface) {
   if (isLeading) return
   isLeading = true
   await $.process.run(['mkdir', '-p', '-m', '700', home])
-  lead($).catch(() => { problem = '监听异常退出，请重开 Claude' })
+  lead($).catch(() => { problem = t('监听异常退出，请重开 Claude', 'Watching stopped unexpectedly; restart Claude') })
 }
 
 // Draws the panel again where something to see has changed, and tells the other windows.
@@ -317,6 +319,7 @@ async function refresh($: EngineInterface) {
 async function look($: EngineInterface): Promise<View> {
   const now = await $.clock.now()
   const c = isLeader ? config : parseConfig(await readText($, `${home}/config.json`))
+  setLang(c?.lang)
   const b = isLeader ? book : openBook(await readText($, `${home}/state.json`), 0, true) ?? emptyBook()
   const machines = isLeader ? machinesOf(c, now) : (await reported($, `${home}/live.json`, now).catch(() => null)) ?? machinesOf(c).map(m => ({ ...m, state: '' }))
   const g = groups({ incidents: b.incidents, project })
@@ -325,7 +328,7 @@ async function look($: EngineInterface): Promise<View> {
     now, isLeader, isClaiming: !isLeader && now - claimedAt < CLAIM_MS, turnedAt, tab: tab !== 'first' ? tab : g.yours.length + g.working.length > 0 ? 'todo' : 'servers', project, isWriting, areTestsShown, openProjects, busy, said, opened, openMachines, closedMachines, openStopped, folds, openBox, notes, logs: logsOf(openBox), advice: adviceOf(openBox), restart: jobOf(openBox),
     pending: new Map([...pending].map(([id, p]) => [id, { kind: p.kind, left: Math.max(0, p.at - now) }])),
     diff: diffOf(b.incidents.find(i => i.id === opened)?.pr),
-    problem: problem || (c ? '' : '~/.aiops-watch/config.json 格式不对'),
+    problem: problem || (c ? '' : t('~/.aiops-watch/config.json 格式不对', '~/.aiops-watch/config.json is not valid')),
     isPaused: c?.isPaused ?? false,
     incidents: b.incidents, isQuiet: c?.isQuiet ?? false, autoMerge: c?.autoMerge ?? [], autoSince: c?.autoSince ?? {}, fixesPerHour: c?.fixesPerHour ?? 5, model: c?.model ?? 'sonnet',
     events: isLeader ? journal.events() : readEvents(await readText($, `${home}/events.json`), now),
@@ -363,17 +366,17 @@ function takeBack(id: number) {
 async function perform($: EngineInterface, id: number, kind: Kind, who: Who = 'you') {
   const incident = isLeader && book.incidents.find(i => i.id === id)
   if (!incident || incident.status !== 'pushed' || busy.has(id)) return
-  busy.set(id, DOING[kind])
+  busy.set(id, doing(kind))
   $.ui.invalidate('ui.render')
   try {
     const trouble = kind === 'merge' ? await merge($, book, incident) : kind === 'close' ? await close($, book, incident) : await undo($, book, incident)
-    audit(who, `${{ merge: '合并', close: '关闭', undo: '撤销合并' }[kind]} PR #${incident.pr?.number}${trouble ? '，没有成功' : ''}`, titleOf(incident), trouble ?? (kind === 'undo' && incident.undo ? `撤销用的 PR #${incident.undo.number}` : ''))
+    audit(who, `${{ merge: t('合并', 'Merged'), close: t('关闭', 'Closed'), undo: t('撤销合并', 'Undid') }[kind]} PR #${incident.pr?.number}${trouble ? t('，没有成功', ', which did not work') : ''}`, titleOf(incident), trouble ?? (kind === 'undo' && incident.undo ? t(`撤销用的 PR #${incident.undo.number}`, `undo PR #${incident.undo.number}`) : ''))
     if (trouble) said.set(id, trouble)
     // On to the next one that waits; this one is under 已完成 now.
     else if (tab !== 'done' && kind !== 'undo') chosen = 'first'
-    $.ui.toast(`Scout：${titleOf(incident)} ${trouble ?? DONE[kind]}`)
+    $.ui.toast(`Scout: ${titleOf(incident)} ${trouble ?? done(kind)}`)
   } catch {
-    said.set(id, '没有做完，请到 GitHub 看看现在的状态')
+    said.set(id, t('没有做完，请到 GitHub 看看现在的状态', 'It did not finish; see where it stands on GitHub'))
   } finally {
     busy.delete(id)
     await save($)
@@ -401,7 +404,7 @@ async function again($: EngineInterface, id: number): Promise<boolean> {
   const incident = isLeader && book.incidents.find(i => i.id === id)
   if (!incident || busy.has(id) || !canStartOver(incident)) return false
   startOver(incident)
-  audit('you', '重新处理', titleOf(incident))
+  audit('you', t('重新处理', 'Fix again'), titleOf(incident))
   incident.isAsked = true
   said.delete(id)
   await save($)
@@ -412,6 +415,7 @@ async function again($: EngineInterface, id: number): Promise<boolean> {
 
 async function command($: EngineInterface, args: string): Promise<string> {
   const current = parseConfig(await readText($, `${home}/config.json`))
+  setLang(current?.lang)
   return answer($, args, current, home.replace(/\/[^/]*$/, ''), {
     status: async () => describe(await look($)),
     write: async next => {
@@ -431,7 +435,7 @@ async function offerPanel($: EngineInterface) {
   if (isPanelOffered) return
   isPanelOffered = true
   const c = parseConfig(await readText($, `${home}/config.json`))
-  await $.ui.open({ id: PANE, title: 'Scout', ...(c && allHosts(c).length > 0 ? { placement: 'widget' as const } : {}) }).catch(() => $.ui.toast('Scout 面板没能打开，可输入 /scout panel'))
+  await $.ui.open({ id: PANE, title: 'Scout', ...(c && allHosts(c).length > 0 ? { placement: 'widget' as const } : {}) }).catch(() => $.ui.toast(t('Scout 面板没能打开，可输入 /scout panel', 'The Scout panel did not open; try /scout panel')))
 }
 
 export const register: Register = on => {
@@ -439,7 +443,8 @@ export const register: Register = on => {
     // The Claude that does a fix must not listen too.
     if (await $.env.get('AIOPS_WATCH_CHILD')) return next(e)
     home = (await $.env.get('AIOPS_WATCH_HOME')) ?? `${await $.env.get('HOME')}/.aiops-watch`
-    await $.command.register({ name: 'scout', description: '服务异常监听：add / remove / check / pause / resume / retry / panel，留空看状态' })
+    setLang(parseConfig(await readText($, `${home}/config.json`))?.lang)
+    await $.command.register({ name: 'scout', description: t('服务异常监听：add / remove / check / pause / resume / retry / panel，留空看状态', 'Watch servers and fix their errors: add / remove / check / pause / resume / retry / panel, or nothing for the status') })
     const started = await next(e)
     // A script's `claude -p` has nobody to show anything, and would be gone in the middle of a fix.
     const isSeen = e.isInteractive || (await $.session.surfaces()).length > 0 || (await $.env.get('AIOPS_WATCH_HOME')) !== undefined
@@ -516,7 +521,7 @@ export const register: Register = on => {
       // Only the checks Claude named that are on the fixed list, each on a press of the person's.
       probe: (host, what, question) => what === 'ask' ? plan($, v.model, host, v.machines.find(m => m.host === host), question ?? '') : what === 'run' ? runProbe($, host) : what === 'send' ? sendProbe($, v.model, host, v.machines.find(m => m.host === host)) : redraw(dropProbe(host)),
       // Counted and left alone from now on, or taken up again.
-      ignore: async id => redraw(isLeader && book.incidents.some(i => i.id === id && ignore(i) && (audit('you', i.isIgnored ? '设为不用管' : '恢复处理', titleOf(i)), true)) && (await save($), void work($))),
+      ignore: async id => redraw(isLeader && book.incidents.some(i => i.id === id && ignore(i) && (audit('you', i.isIgnored ? t('设为不用管', 'Left alone') : t('恢复处理', 'Taken up again'), titleOf(i)), true)) && (await save($), void work($))),
       mute: place => change($, c => ({ ...c, muted: c.muted.includes(place) ? c.muted.filter(p => p !== place) : [...c.muted, place] })),
       tests: () => redraw(areTestsShown = !areTestsShown),
       later: (id, kind) => later($, id, kind),
@@ -525,7 +530,7 @@ export const register: Register = on => {
       opinion: async (id, text) => {
         const incident = isLeader && !busy.has(id) && !pending.has(id) && book.incidents.find(i => i.id === id)
         if (!incident || !sendBack(incident, text)) return
-        audit('you', '打回重改', titleOf(incident), text)
+        audit('you', t('打回重改', 'Sent back'), titleOf(incident), text)
         isWriting = false
         said.delete(id)
         await save($)
@@ -543,7 +548,7 @@ export const register: Register = on => {
       pause: () => setPaused($, null),
       keep: async id => {
         const i = isLeader && book.incidents.find(x => x.id === id)
-        if (i) audit('you', '不要自动合并', titleOf(Object.assign(i, { autoAt: null, isManual: true })))
+        if (i) audit('you', t('不要自动合并', 'No auto-merge'), titleOf(Object.assign(i, { autoAt: null, isManual: true })))
         redraw(await save($))
       },
       set: patch => change($, c => ({ ...c, ...patch })),
@@ -563,9 +568,9 @@ export const register: Register = on => {
   on('command.run', { command: 'scout' }, async ($, e) => {
     if (e.args === 'panel') {
       const opened = await $.ui.open({ id: PANE, title: 'Scout' })
-      return { text: opened.isPlaced ? '已打开面板' : `面板没能显示：${opened.reason}` }
+      return { text: opened.isPlaced ? t('已打开面板', 'Panel opened') : t(`面板没能显示：${opened.reason}`, `The panel could not show: ${opened.reason}`) }
     }
-    if (e.origin.kind === 'plugin') return { text: '只能由人操作' }
+    if (e.origin.kind === 'plugin') return { text: t('只能由人操作', 'Only a person may do this') }
     return { text: await command($, e.args) }
   })
 }

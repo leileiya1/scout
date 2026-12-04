@@ -3,8 +3,9 @@ import { mock } from 'claude-code/testing'
 import type { On, RenderSurface } from 'claude-code'
 
 export const HOME = '/h/.aiops-watch'
-export const target = (over: object = {}) => ({ host: 'school-linux', container: 'shop-a', repo: '/code/shop', root: '/app', test: '', ...over })
-export const configText = (targets: object[], over: object = {}) => JSON.stringify({ isPaused: false, model: 'sonnet', targets, ...over })
+export const target = (over: object = {}) => ({ host: 'web-1', container: 'shop-a', repo: '/code/shop', root: '/app', test: '', ...over })
+// Most tests read the Chinese words; the English ones say lang: 'en'.
+export const configText = (targets: object[], over: object = {}) => JSON.stringify({ lang: 'zh', isPaused: false, model: 'sonnet', targets, ...over })
 export const cmd = (args: string) => ({ command: 'scout', args, origin: { kind: 'composer' as const }, presentation: { isFullscreen: false, columns: 80 } })
 export const begin = { cwd: '/w', surface: null, isInteractive: true }
 

@@ -8,6 +8,10 @@ import { brokeAfter, fixBehind } from '../hooks/story'
 import { parseConfig } from '../hooks/targets'
 import { earned, toggleAuto, trustOf } from '../hooks/trust'
 import { begin, configText, hello, HOME, log, NOW, target, trace, world } from './world'
+import { setLang } from '../hooks/i18n'
+
+// These read the Chinese words; English is checked where a test says so.
+setLang('zh')
 
 const pane = () => ({
   surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch',
@@ -18,7 +22,7 @@ const DAY = 86_400_000
 const iso = (at: number) => new Date(at).toISOString()
 const merged = (number: number) => ({ number, url: `https://github.com/me/shop/pull/${number}`, title: '', head: 'x', openedAt: 0, state: 'merged' as const, checks: 'pass' as const, isMergeable: true, isChanged: false, hasCi: true, mergedAs: 'c0ffee'.padEnd(40, '0') })
 const incident = (id: number, over: Partial<Incident> = {}): Incident => ({
-  id, key: `k${id}`, repo: '/code/shop', name: `E${id}`, finding: { kind: 'crash', error: `E${id}`, file: 'a.py', line: id, commit: null, at: iso(NOW - 10 * DAY) }, test: '', places: ['school-linux/shop-a'], seen: {}, count: 1,
+  id, key: `k${id}`, repo: '/code/shop', name: `E${id}`, finding: { kind: 'crash', error: `E${id}`, file: 'a.py', line: id, commit: null, at: iso(NOW - 10 * DAY) }, test: '', places: ['web-1/shop-a'], seen: {}, count: 1,
   firstAt: iso(NOW - 10 * DAY), lastAt: iso(NOW - 10 * DAY), status: 'pushed', attempts: 1, step: '', title: `问题 ${id}`, note: '', branch: '', changes: [], proof: 'proven', review: { isOk: true, summary: '' },
   pr: merged(id), verdict: null, undo: null, opinion: '', trouble: '', isAsked: false, isSeen: false, autoAt: null, isManual: false, isAutoMerged: false, deploy: null, ...over,
 })
@@ -85,7 +89,7 @@ test('the new error shows the fix that likely caused it, and one press takes tha
 })
 
 test('what Scout, Claude and the person did is on record, and on a page of its own', async ($, on) => {
-  const w = world(on, { files: { [`${HOME}/config.json`]: configText([target({ test: 't' })]) }, remote: 'https://github.com/me/shop.git', ssh: { 'school-linux': [[hello() + log(1, trace(5))]] } })
+  const w = world(on, { files: { [`${HOME}/config.json`]: configText([target({ test: 't' })]) }, remote: 'https://github.com/me/shop.git', ssh: { 'web-1': [[hello() + log(1, trace(5))]] } })
   await $.session.start(begin)
   await w.clock.advance(60_000)
   const ui = await $.ui.mount(pane())

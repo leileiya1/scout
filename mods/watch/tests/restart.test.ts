@@ -1,6 +1,10 @@
 import { expect, test } from 'claude-code/testing'
 import { readEvents } from '../hooks/events'
 import { begin, cmd, configText, HOME, NOW, world } from './world'
+import { setLang } from '../hooks/i18n'
+
+// These read the Chinese words; English is checked where a test says so.
+setLang('zh')
 
 const pane = (surface: 'desktop' | 'terminal' = 'desktop') => ({
   surface, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch',

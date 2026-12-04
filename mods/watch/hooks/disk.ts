@@ -1,6 +1,7 @@
 // When a server's disk will be full at the pace it fills now, and what Docker keeps on it. Numbers only.
 import type { EngineInterface } from 'claude-code'
 import { SHIM, sshArgv } from './targets'
+import { t } from './i18n'
 
 const STEP_MS = 10 * 60_000
 const KEEP_MS = 7 * 24 * 60 * 60_000
@@ -57,9 +58,11 @@ export function createHistory(saved: Record<string, Point[]>) {
 
 export function sayForecast(f: Forecast | null, now: number): string {
   if (!f) return ''
-  if (f.state === 'learning') return `约 ${Math.max(1, Math.ceil((f.readyAt - now) / 3_600_000))} 小时后能估算写满时间`
-  if (f.state === 'steady') return '近几天没在变满'
-  return f.days < 1 ? `约 ${Math.max(1, Math.round(f.days * 24))} 小时后写满` : `约 ${Math.round(f.days)} 天后写满`
+  if (f.state === 'learning') { const h = Math.max(1, Math.ceil((f.readyAt - now) / 3_600_000)); return t(`约 ${h} 小时后能估算写满时间`, `can tell when it fills in about ${h} h`) }
+  if (f.state === 'steady') return t('近几天没在变满', 'not filling up lately')
+  if (f.days < 1) { const h = Math.max(1, Math.round(f.days * 24)); return t(`约 ${h} 小时后写满`, `full in about ${h} h`) }
+  const d = Math.round(f.days)
+  return t(`约 ${d} 天后写满`, `full in about ${d} day${d === 1 ? '' : 's'}`)
 }
 
 // --- what Docker keeps there ---
@@ -67,7 +70,7 @@ export function sayForecast(f: Forecast | null, now: number): string {
 export type Part = Readonly<{ kind: string; size: number; free: number }>
 export type DockerUse = Readonly<{ parts: readonly Part[]; at: number }>
 
-const KINDS: Record<string, string> = { Images: '镜像', Containers: '容器', 'Local Volumes': '卷', 'Build Cache': '构建缓存' }
+const KINDS: Record<string, readonly [string, string]> = { Images: ['镜像', 'images'], Containers: ['容器', 'containers'], 'Local Volumes': ['卷', 'volumes'], 'Build Cache': ['构建缓存', 'build cache'] }
 const UNITS: Record<string, number> = { B: 1, kB: 1e3, KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12 }
 const bytes = (s = '') => {
   const m = /^([\d.]+)\s*([kKMGT]?B)/.exec(s.trim())
@@ -78,7 +81,7 @@ const bytes = (s = '') => {
 export function parseUse(out: string): Part[] {
   return out.split('\n').flatMap(line => {
     const [kind = '', size, free] = line.split('|')
-    return KINDS[kind] ? [{ kind: KINDS[kind]!, size: bytes(size), free: bytes(free) }] : []
+    return KINDS[kind] ? [{ kind: t(...KINDS[kind]!), size: bytes(size), free: bytes(free) }] : []
   })
 }
 

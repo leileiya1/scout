@@ -5,6 +5,7 @@ import type { EngineInterface } from 'claude-code'
 import { readText, writeText } from './around'
 import { nameOf } from './view'
 import type { Config } from './targets'
+import { t } from './i18n'
 
 export type Who = 'you' | 'scout' | 'claude'
 export type Entry = Readonly<{ at: number; who: Who; what: string; where: string; detail: string }>
@@ -43,17 +44,18 @@ export function changed(was: Config, now: Config): string[] {
   const added = <T,>(a: readonly T[], b: readonly T[]) => b.filter(x => !a.includes(x))
   const id = (t: Config['targets'][number]) => `${t.host}/${t.container}`
   return [
-    ...added(was.hosts, now.hosts).map(h => `连接了 ${h}`),
-    ...added(now.hosts, was.hosts).map(h => `先不看 ${h}`),
-    ...added(was.targets.map(id), now.targets.map(id)).map(t => `开启自动修 ${t}（代码在 ${now.targets.find(x => id(x) === t)!.repo}）`),
-    ...added(now.targets.map(id), was.targets.map(id)).map(t => `不再自动修 ${t}`),
-    ...added(was.autoMerge, now.autoMerge).map(r => `打开 ${nameOf(r)} 的小问题自动合并`),
-    ...added(now.autoMerge, was.autoMerge).map(r => `关闭 ${nameOf(r)} 的小问题自动合并`),
-    ...added(was.muted, now.muted).map(m => `不再通知 ${m}`),
-    ...added(now.muted, was.muted).map(m => `恢复通知 ${m}`),
-    ...(was.isPaused !== now.isPaused ? [now.isPaused ? '暂停全部监听' : '恢复监听'] : []),
-    ...(was.isQuiet !== now.isQuiet ? [now.isQuiet ? '关闭系统通知' : '打开系统通知'] : []),
-    ...(was.fixesPerHour !== now.fixesPerHour ? [`每小时最多修复改成 ${now.fixesPerHour} 个`] : []),
-    ...(was.model !== now.model ? [`模型改成 ${now.model}`] : []),
+    ...added(was.hosts, now.hosts).map(h => t(`连接了 ${h}`, `Connected ${h}`)),
+    ...added(now.hosts, was.hosts).map(h => t(`先不看 ${h}`, `Stopped watching ${h}`)),
+    ...added(was.targets.map(id), now.targets.map(id)).map(x => { const repo = now.targets.find(y => id(y) === x)!.repo; return t(`开启自动修 ${x}（代码在 ${repo}）`, `Auto-fix on for ${x} (code in ${repo})`) }),
+    ...added(now.targets.map(id), was.targets.map(id)).map(x => t(`不再自动修 ${x}`, `Auto-fix off for ${x}`)),
+    ...added(was.autoMerge, now.autoMerge).map(r => t(`打开 ${nameOf(r)} 的小问题自动合并`, `Auto-merge on for ${nameOf(r)}`)),
+    ...added(now.autoMerge, was.autoMerge).map(r => t(`关闭 ${nameOf(r)} 的小问题自动合并`, `Auto-merge off for ${nameOf(r)}`)),
+    ...added(was.muted, now.muted).map(m => t(`不再通知 ${m}`, `Muted ${m}`)),
+    ...added(now.muted, was.muted).map(m => t(`恢复通知 ${m}`, `Unmuted ${m}`)),
+    ...(was.isPaused !== now.isPaused ? [now.isPaused ? t('暂停全部监听', 'Paused all watching') : t('恢复监听', 'Resumed watching')] : []),
+    ...(was.isQuiet !== now.isQuiet ? [now.isQuiet ? t('关闭系统通知', 'Turned notifications off') : t('打开系统通知', 'Turned notifications on')] : []),
+    ...(was.fixesPerHour !== now.fixesPerHour ? [t(`每小时最多修复改成 ${now.fixesPerHour} 个`, `Fixes per hour set to ${now.fixesPerHour}`)] : []),
+    ...(was.model !== now.model ? [t(`模型改成 ${now.model}`, `Model set to ${now.model}`)] : []),
+    ...(was.lang !== now.lang ? [now.lang === 'zh' ? '界面语言改成中文' : 'Language set to English'] : []),
   ]
 }

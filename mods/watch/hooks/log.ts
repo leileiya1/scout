@@ -1,6 +1,7 @@
 // Reads one container's log on this machine and keeps identifiers and numbers only:
-// exception messages and log text never reach the model. Python tracebacks only, for now.
+// exception messages and log text never reach the model. Python tracebacks here; Node.js, Java and Go in stacks.ts.
 import type { Cursor } from './targets'
+import { createStacks } from './stacks'
 
 export type Crash = Readonly<{ kind: 'crash'; error: string; file: string; line: number; commit: string | null; at: string }>
 export type Exit = Readonly<{ kind: 'exit'; code: number; isOutOfMemory: boolean; commit: string | null; at: string }>
@@ -25,6 +26,7 @@ export function createReader(root: string, from: Cursor | undefined) {
   let open = false
   let isExplained = false
   let frame: { file: string; line: number } | null = null
+  const stacks = createStacks(root)
   return {
     cursor: (): Cursor => ({ since, stoppedAt }),
     state: () => state,
@@ -59,7 +61,10 @@ export function createReader(root: string, from: Cursor | undefined) {
       if (text === 'Traceback (most recent call last):') {
         open = true
         frame = null
-      } else if (open) {
+      } else if (!open) {
+        const broke = stacks.read(text)
+        if (broke) found = { kind: 'crash', ...broke, commit, at: stamp }
+      } else {
         const at = FRAME.exec(text)
         if (at) {
           const file = at[1]!.startsWith(root + '/') ? at[1]!.slice(root.length + 1) : ''
@@ -71,8 +76,9 @@ export function createReader(root: string, from: Cursor | undefined) {
           open = false
         }
       }
-      isExplained = found !== null
-      if (!open) since = stamp
+      // The last words before a stop, if they were a trace: that is the cause, already reported.
+      isExplained = found !== null || (isExplained && stacks.isOpen())
+      if (!open && !stacks.isOpen()) since = stamp
       return found
     },
   }

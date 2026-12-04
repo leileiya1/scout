@@ -2,6 +2,7 @@
 // On the desktop an icon that does something carries a button laid over it; elsewhere the button shows a character.
 import type { ElementTable, RenderElement } from 'claude-code'
 import { PAINT } from './art'
+import { t } from './i18n'
 
 type Ui = ElementTable
 type Svg = ElementTable<'desktop'>['Svg']
@@ -24,7 +25,7 @@ const PATHS = {
   quiet: '<path d="M4.200 11V7.400a3.800 3.800 0 0 1 6.400-2.800M11.800 7.400V11l1 1.300H5.400M6.600 13.800a1.500 1.500 0 0 0 2.800 0M2.600 2.600l10.800 10.800"/>',
 } as const
 export type Icon = keyof typeof PATHS
-const GLYPH: Record<Icon, string> = { right: '›', down: '⌄', pause: 'Ⅱ', play: '▶︎', refresh: '↻', close: '×', check: '✓', alert: '!', wait: '…', filter: '≡', gear: '⚙︎', bell: '通知', quiet: '静音' }
+const GLYPH: Record<Icon, string> = { right: '›', down: '⌄', pause: 'Ⅱ', play: '▶︎', refresh: '↻', close: '×', check: '✓', alert: '!', wait: '…', filter: '≡', gear: '⚙︎', bell: '♪', quiet: '×' }
 
 export const iconSvg = (icon: Icon, size: number, color = DIM) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 16 16" color="${color}"><g fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round">${PATHS[icon]}</g></svg>`
@@ -48,7 +49,7 @@ export function makeIcons({ Box, Text, Button }: Ui, Svg: Svg | undefined) {
   // A heading that opens and shuts what is under it: the chevron and the words both do.
   const Disclosure = (key: string, isOpen: boolean, label: Child, press: () => unknown, isDim = false): RenderElement => (
     <Box columnGap="xs" alignItems="center">
-      {IconButton(`${key}-icon`, isOpen ? 'down' : 'right', isOpen ? '收起' : '展开', press)}
+      {IconButton(`${key}-icon`, isOpen ? 'down' : 'right', isOpen ? t('收起', 'Fold') : t('展开', 'Unfold'), press)}
       <Button key={key} plain dimColor={isDim} onPress={() => { void press() }}>{label}</Button>
     </Box>
   )

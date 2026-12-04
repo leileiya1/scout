@@ -2,6 +2,10 @@ import { expect, test } from 'claude-code/testing'
 import { blank, readAnswer } from '../hooks/ask'
 import { parse } from '../hooks/logs'
 import { begin, configText, HOME, world } from './world'
+import { setLang } from '../hooks/i18n'
+
+// These read the Chinese words; English is checked where a test says so.
+setLang('zh')
 
 const pane = (surface: 'desktop' | 'terminal') => ({
   surface, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch',
@@ -114,7 +118,7 @@ test('nothing goes to Claude until the person has seen what goes and pressed sen
   expect(await ui.find(text('会把最近 7 行日志和容器状态发给 Claude，已遮掉 1 处'))).toBeDefined()
   // What goes can be read first, blanked out as it goes.
   await ui.press({ key: 'fold-ask-preview' })
-  expect(await ui.find(text('^\\[已遮掉\\]$'))).toBeDefined()
+  expect(await ui.find(text('^\\[hidden\\]$'))).toBeDefined()
   await ui.press({ key: 'ask-drop' })
   await ui.press({ key: 'ask-offer' })
   await ui.press({ key: 'ask-send' })

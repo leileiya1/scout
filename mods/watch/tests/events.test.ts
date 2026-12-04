@@ -4,6 +4,10 @@ import { createSampler } from '../hooks/metrics'
 import { threadsOf } from '../hooks/timeline'
 import type { Machine } from '../hooks/view'
 import { begin, configText, hello, HOME, log, NOW, target, trace, world } from './world'
+import { setLang } from '../hooks/i18n'
+
+// These read the Chinese words; English is checked where a test says so.
+setLang('zh')
 
 const pane = (columns = 68) => ({
   surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch',
@@ -76,7 +80,7 @@ test('a drawer for each server: an error is one thread with all its news, a cont
 })
 
 test('an error and its fix are on the timeline, said aloud where the person is needed, and a press opens it', async ($, on) => {
-  const w = world(on, { files: { [`${HOME}/config.json`]: configText([target({ test: 't' })]) }, remote: 'https://github.com/me/shop.git', ssh: { 'school-linux': [[hello() + '~\n' + log(1, trace(5))]] } })
+  const w = world(on, { files: { [`${HOME}/config.json`]: configText([target({ test: 't' })]) }, remote: 'https://github.com/me/shop.git', ssh: { 'web-1': [[hello() + '~\n' + log(1, trace(5))]] } })
   const told: { text: string; title?: string; key?: string }[] = []
   on('ui.notify', (_$, e) => {
     told.push({ text: e.text, title: e.title, key: e.key })
@@ -116,7 +120,7 @@ test('said aloud once in a while for each thing, good news when it mends, never 
     aloud(e('bad', '连不上'), NOW, told), aloud(e('bad', '连不上'), NOW + 60_000, told),
     aloud(e('info', '新出现', 'x'), NOW + 60_000, told), aloud(e('good', '启动了', 'y'), NOW + 60_000, told),
     aloud(e('good', '恢复连接'), NOW + 120_000, told), aloud(e('bad', '连不上'), NOW + 180_000, told),
-    aloud({ ...e('info', '空购物车：已修好，开了 PR，等 CI #4'), incident: 1 }, NOW, told), aloud({ ...e('good', '空购物车：小问题，可以合并'), incident: 1 }, NOW, told),
+    aloud({ ...e('info', '空购物车：已修好，开了 PR，等 CI #4'), incident: 1, kind: 'incident:pr' }, NOW, told), aloud({ ...e('good', '空购物车：小问题，可以合并'), incident: 1, kind: 'incident:small' }, NOW, told),
   ]
   expect(said).toEqual(['lab', null, null, null, 'lab', 'lab', null, 'incident-1'])
   // An error, then the stop it caused, in one container: said once.
