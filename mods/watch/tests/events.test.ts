@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { aloud, createJournal, readEvents, uptimeOf } from '../hooks/events'
 import { createSampler } from '../hooks/metrics'
-import { rowsOf } from '../hooks/timeline'
+import { threadsOf } from '../hooks/timeline'
 import type { Machine } from '../hooks/view'
 import { begin, configText, hello, HOME, log, NOW, target, trace, world } from './world'
 
@@ -31,6 +31,23 @@ test('what stopped before it was watched is no news; what changes while it is wa
   ])
 })
 
+test('made again under the same name is a release, not a restart', () => {
+  const j = createJournal([])
+  j.see([machine(['shop|running|Up 3 hours|s:1|aaaaaaaaaaaa'])], [], NOW)
+  expect(j.see([machine(['shop|running|Up 2 seconds|s:2|bbbbbbbbbbbb'])], [], NOW + 15_000).map(e => [e.level, e.text])).toEqual([['info', '重新部署了']])
+  j.see([machine(['shop|running|Up 2 hours|s:2|bbbbbbbbbbbb'])], [], NOW + 20_000)
+  expect(j.see([machine(['shop|running|Up 1 second|s:2|bbbbbbbbbbbb'])], [], NOW + 30_000).map(e => e.text)).toEqual(['重启了'])
+})
+
+test('a fix on its way to merge by itself says so once, not "可以合并" on the way', () => {
+  const j = createJournal([])
+  const i: any = { id: 1, title: '空购物车', name: 'E', places: ['lab/shop'], status: 'pushed', pr: { number: 7, state: 'open' }, verdict: { size: 'small' }, autoAt: NOW + 600_000, isAutoMerged: false, undo: null, deploy: null }
+  j.see([], [{ ...i, autoAt: null, verdict: null }], NOW)
+  expect(j.see([], [i], NOW + 1).map(e => e.text)).toEqual(['空购物车：小问题，10 分钟后自动合并'])
+  expect(j.see([], [{ ...i, autoAt: null, isAutoMerged: true }], NOW + 2)).toEqual([])
+  expect(j.see([], [{ ...i, autoAt: null, isAutoMerged: true, pr: { number: 7, state: 'merged' } }], NOW + 3).map(e => e.text)).toEqual(['空购物车：已自动合并 #7'])
+})
+
 test('a new one already in trouble when first seen says so', () => {
   const j = createJournal([])
   j.see([machine(UP)], [], NOW)
@@ -51,10 +68,11 @@ test('docker\'s rounded uptimes, and a file that is old or broken', () => {
   expect(readEvents(JSON.stringify([{ at: NOW - 4 * 86_400_000, level: 'bad', host: 'a', box: '', text: 'old', incident: null }, { at: NOW, level: 'bad', host: 'a', box: '', text: 'new', incident: null }]), NOW).map(e => e.text)).toEqual(['new'])
 })
 
-test('the same said again within half an hour is one row with a count', () => {
-  const e = (at: number, text = '重启了') => ({ at, level: 'warn' as const, host: 'lab', box: 'shop', text, incident: null })
-  const rows = rowsOf([e(NOW), e(NOW + 60_000), e(NOW + 120_000), e(NOW + 130_000, '停止了'), e(NOW + 3_600_000)])
-  expect(rows.map(r => [r.last.text, r.count])).toEqual([['重启了', 1], ['停止了', 1], ['重启了', 3]])
+test('a drawer for each server: an error is one thread with all its news, a container one, the server one', () => {
+  const e = (at: number, host: string, box: string, text: string, incident: number | null = null) => ({ at, level: 'info' as const, host, box, text, incident })
+  const threads = threadsOf([e(NOW, 'lab', 'shop', '新出现'), e(NOW + 1, 'lab', 'shop', 'KeyError', 1), e(NOW + 2, 'lab', 'shop', '已修好', 1), e(NOW + 3, 'lab', '', '连不上'), e(NOW + 4, 'web', 'nginx', '重启了')], [{ id: 1 } as any])
+  expect([...threads.keys()]).toEqual(['lab', 'web'])
+  expect(threads.get('lab')!.map(t => [t.key, t.events.length, t.incident?.id ?? null])).toEqual([['·', 1, null], ['#1', 2, 1], ['shop', 1, null]])
 })
 
 test('an error and its fix are on the timeline, said aloud where the person is needed, and a press opens it', async ($, on) => {
@@ -71,9 +89,10 @@ test('an error and its fix are on the timeline, said aloud where the person is n
   expect(told.some(t => t.text.includes('可以合并') && t.key === 'incident-1')).toBe(true)
   const ui = await $.ui.mount(pane())
   await ui.press({ key: 'tab-events' })
-  expect(await ui.find(text('件要留意'))).toBeDefined()
-  const row = (await ui.findAll({ type: 'Button' })).find(b => b.text?.includes('可以合并'))
-  expect(row).toBeDefined()
+  expect(await ui.find(text('今天 \\d+ 条'))).toBeDefined()
+  expect((await ui.find({ key: 'event-1' }))?.text).toContain('空购物车打开页面会报错')
+  await ui.press({ key: 'event-1' })
+  expect(await ui.find({ key: 'merge-1' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -100,4 +119,6 @@ test('said aloud once in a while for each thing, good news when it mends, never 
     aloud({ ...e('info', '空购物车：已修好，开了 PR，等 CI #4'), incident: 1 }, NOW, told), aloud({ ...e('good', '空购物车：小问题，可以合并'), incident: 1 }, NOW, told),
   ]
   expect(said).toEqual(['lab', null, null, null, 'lab', 'lab', null, 'incident-1'])
+  // An error, then the stop it caused, in one container: said once.
+  expect([aloud({ ...e('bad', 'KeyError a.py:1：出现异常', 'shop'), incident: 2 }, NOW, told), aloud(e('bad', '停止了，退出码 1', 'shop'), NOW + 5000, told)]).toEqual(['lab/shop', null])
 })

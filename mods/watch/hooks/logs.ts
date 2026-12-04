@@ -1,11 +1,11 @@
 // A container's last lines, read when the person opens it. For their eyes alone: kept in memory while it is open,
 // never written to a file, never given to Claude.
 import type { EngineInterface } from 'claude-code'
-import { sshArgv } from './targets'
+import { SHIM, sshArgv, type Source } from './targets'
 
 export type Level = 'error' | 'warn' | null
 export type LogLine = Readonly<{ at: string; text: string; level: Level }>
-export type Logs = Readonly<{ id: string; lines: readonly LogLine[]; problem: string; isLoading: boolean; shown: number; onlyTrouble: boolean }>
+export type Logs = Readonly<{ id: string; source?: Source; lines: readonly LogLine[]; problem: string; isLoading: boolean; shown: number; onlyTrouble: boolean }>
 
 const TAIL = 300
 const STEP = 40
@@ -23,7 +23,7 @@ export function parse(out: string): LogLine[] {
   let level: Level = null
   return out.split('\n').filter(Boolean).slice(-TAIL).map(raw => {
     const space = raw.indexOf(' ')
-    const stamp = /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(raw.slice(0, space)) ? raw.slice(0, space) : ''
+    const stamp = /^\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:?\d\d)$/.test(raw.slice(0, space)) ? raw.slice(0, space) : ''
     const text = clean(stamp ? raw.slice(space + 1) : raw)
     // The lines of a traceback belong to the error at their end, and those after an error to it while they are indented.
     const isMore = /^\s/.test(text) || /^Traceback /.test(text)
@@ -36,16 +36,21 @@ export function parse(out: string): LogLine[] {
 // Local time, to the second.
 export const timeOf = (at: string) => new Date(at).toTimeString().slice(0, 8)
 
+// The last lines, each with its time first where the source keeps one.
+const tailOf = (name: string, source?: Source) => source?.kind === 'service'
+  ? `journalctl -u '${source.ref}' -n ${TAIL} -o short-iso-precise --utc --no-pager | sed -E 's/^([^ ]+) [^ ]+ [^:]+: /\\1 /'`
+  : source?.kind === 'file' ? `tail -n ${TAIL} '${source.ref}'` : `${SHIM}docker logs --tail ${TAIL} --timestamps ${name}`
+
 export const logsOf = (id: string) => (open?.id === id ? open : null)
 
-// `id` is "host/container".
-export async function readLogs($: EngineInterface, id: string) {
+// `id` is "host/container"; `source` where it is a service or a file.
+export async function readLogs($: EngineInterface, id: string, source?: Source) {
   const [host = '', name = ''] = id.split('/')
   if (!NAME.test(host) || !NAME.test(name)) return
-  open = { id, lines: open?.id === id ? open.lines : [], problem: '', isLoading: true, shown: open?.id === id ? open.shown : STEP, onlyTrouble: open?.id === id && open.onlyTrouble }
+  open = { id, source, lines: open?.id === id ? open.lines : [], problem: '', isLoading: true, shown: open?.id === id ? open.shown : STEP, onlyTrouble: open?.id === id && open.onlyTrouble }
   readAt = await $.clock.now()
   $.ui.invalidate('ui.render')
-  const got = await $.process.run(sshArgv(host), { stdin: `docker logs --tail ${TAIL} --timestamps ${name} 2>&1 | tail -c 120000\n`, timeoutMs: 20_000 }).catch(() => null)
+  const got = await $.process.run(sshArgv(host), { stdin: `${tailOf(name, source)} 2>&1 | tail -c 120000\n`, timeoutMs: 20_000 }).catch(() => null)
   if (open?.id !== id) return
   const lines = got && got.exitCode === 0 ? parse(got.stdout) : []
   const problem = !got || got.exitCode === 255 ? '连不上服务器，没读到日志' : /^Error/.test(got.stdout) ? '读不到这个容器的日志' : ''
@@ -57,7 +62,7 @@ export async function readLogs($: EngineInterface, id: string) {
 // While it is open it is read again now and then, with everything else.
 export async function freshen($: EngineInterface) {
   if (open && !open.isLoading && (await $.clock.now()) - readAt > 14_000) {
-    await readLogs($, open.id)
+    await readLogs($, open.id, open.source)
   }
 }
 

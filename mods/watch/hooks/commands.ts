@@ -34,3 +34,29 @@ export async function edit($: EngineInterface, args: string, current: Config, us
   }
   return null
 }
+
+type Doers = Readonly<{
+  status: () => Promise<string>
+  write: (next: Config) => Promise<void>
+  pause: (isPaused: boolean) => Promise<unknown>
+  retry: (id: number) => Promise<boolean>
+}>
+
+// Everything /scout answers. What it changes, it changes through `doers`.
+export async function answer($: EngineInterface, args: string, current: Config | null, userHome: string, doers: Doers): Promise<string> {
+  const [verb = '', first] = args.trim().split(/\s+/)
+  if (verb === '') return doers.status()
+  if (!current) return '~/.aiops-watch/config.json 格式不对，请先改好或移走它'
+  const edited = await edit($, args, current, userHome)
+  if (edited?.next) await doers.write(edited.next)
+  if (edited) return edited.text
+  if (verb === 'pause' || verb === 'resume') {
+    await doers.pause(verb === 'pause')
+    return verb === 'pause' ? '已暂停监听和新的修复，正在进行的修复会做完' : '已恢复，会从暂停的位置接着读'
+  }
+  if (verb === 'retry') {
+    const id = Number(first?.replace('#', ''))
+    return (await doers.retry(id)) ? `#${id} 已重新排队` : '只能在负责监听的窗口里重试没修好、只分析过、已关闭或已撤销的异常。用法：/scout retry <编号>'
+  }
+  return 'add / remove / check / pause / resume / retry / panel，留空看状态'
+}

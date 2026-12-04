@@ -188,7 +188,7 @@ test('add checks the server and the code folder before it saves, and starts list
   expect(JSON.parse(w.files.get(CONFIG)!).targets).toEqual([])
 })
 
-for (const [check, says] of [['no-docker', '没有 docker 命令'], ['Error: No such container: x', '找不到容器'], ['permission denied while trying to connect', '没有 docker 权限'], ['ok running / abc1234', 'root=/app']] as const) {
+for (const [check, says] of [['no-docker', '没有 docker 或 podman 命令'], ['Error: No such container: x', '找不到容器'], ['permission denied while trying to connect', '没有 docker 权限'], ['ok running / abc1234', 'root=/app']] as const) {
   test(`add refuses and says why: ${says}`, async ($, on) => {
     const w = world(on, { check })
     await $.session.start(begin)

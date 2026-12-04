@@ -28,6 +28,8 @@ export function createReader(root: string, from: Cursor | undefined) {
   return {
     cursor: (): Cursor => ({ since, stoppedAt }),
     state: () => state,
+    // What the container's image says it was built from, as of its last start.
+    commit: () => commit,
     read(raw: string): Finding | null {
       if (raw.startsWith('@')) {
         const [stamp = '', revision = ''] = raw.slice(1).trim().split(' ')

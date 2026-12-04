@@ -1,6 +1,6 @@
 // When a server's disk will be full at the pace it fills now, and what Docker keeps on it. Numbers only.
 import type { EngineInterface } from 'claude-code'
-import { sshArgv } from './targets'
+import { SHIM, sshArgv } from './targets'
 
 const STEP_MS = 10 * 60_000
 const KEEP_MS = 7 * 24 * 60 * 60_000
@@ -94,7 +94,7 @@ export async function readUse($: EngineInterface, host: string) {
   const now = await $.clock.now()
   if (known === 'asking' || (known && now - known.at < 30 * 60_000)) return
   uses.set(host, 'asking')
-  const got = await $.process.run(sshArgv(host), { stdin: "docker system df --format '{{.Type}}|{{.Size}}|{{.Reclaimable}}' 2>/dev/null\n", timeoutMs: 30_000 }).catch(() => null)
+  const got = await $.process.run(sshArgv(host), { stdin: `${SHIM}docker system df --format '{{.Type}}|{{.Size}}|{{.Reclaimable}}' 2>/dev/null\n`, timeoutMs: 30_000 }).catch(() => null)
   const parts = got?.exitCode === 0 ? parseUse(got.stdout) : []
   // Not asked again for a while either way: a server without Docker would be asked at every drawing.
   uses.set(host, { parts, at: now })

@@ -51,6 +51,22 @@ export const underSvg = (isOpen: boolean, isNew: boolean) => svg(20, 3, isOpen ?
 // Runs down by itself, from where it is by now: nothing else is drawn again for it.
 export const countdownSvg = (width: number, seconds: number, left: number) => svg(width, 6, `${moving(`@keyframes c{from{width:${width}px}to{width:0}}.c{animation:c ${seconds}s linear ${round(left - seconds)}s both}`)}<rect width="${width}" height="6" rx="3" fill="${TRACK}"/><rect class="c" width="${width}" height="6" rx="3" fill="${PAINT.now}"/>`)
 
+// The steps of an error's way: a dot each, joined; words under them where there is room.
+type Stepped = Readonly<{ label: string; state: 'done' | 'now' | 'wait' | 'bad' | 'todo' | 'off' }>
+const STEP_COLOR = { done: PAINT.ok, now: PAINT.now, wait: PAINT.warn, bad: PAINT.no, todo: TRACK, off: TRACK }
+export function stepsSvg(steps: readonly Stepped[], width: number, withLabels: boolean): string {
+  const shown = steps.filter(s => s.state !== 'off')
+  const [r, top] = [4, 7]
+  // Room at the ends for a word under the first and the last dot.
+  const edge = withLabels ? 14 : r + 2
+  const gap = (width - 2 * edge) / Math.max(1, steps.length - 1)
+  const x = (n: number) => round(edge + n * gap)
+  const lines = shown.slice(1).map((s, n) => `<path d="M${x(n) + r + 2} ${top}H${x(n + 1) - r - 2}" stroke="${s.state === 'todo' ? TRACK : STEP_COLOR[shown[n]!.state === 'todo' ? 'todo' : 'done']}" stroke-width="2" stroke-linecap="round"/>`).join('')
+  const dots = shown.map((s, n) => (s.state === 'todo' ? `<circle cx="${x(n)}" cy="${top}" r="${r - 1}" fill="none" stroke="${TRACK}" stroke-width="2"/>` : `${s.state === 'now' ? `<circle cx="${x(n)}" cy="${top}" r="${r + 2.5}" fill="${PAINT.now}" opacity=".22"/>` : ''}<circle cx="${x(n)}" cy="${top}" r="${r}" fill="${STEP_COLOR[s.state]}"/>`)).join('')
+  const labels = withLabels ? shown.map((s, n) => `<text x="${x(n)}" y="${top + 19}" text-anchor="middle" font-size="11" font-family="-apple-system,'PingFang SC',sans-serif" fill="${s.state === 'done' || s.state === 'todo' ? '#8e8e93' : STEP_COLOR[s.state]}">${s.label}</text>`).join('') : ''
+  return svg(width, withLabels ? 32 : 14, lines + dots + labels)
+}
+
 // One square per server.
 export function cellsSvg(colors: readonly string[], perRow: number): string {
   const [size, gap] = [14, 4]
@@ -73,6 +89,8 @@ const TILES = {
   chart: ['#7f8cf8', '#4650cc', '<path d="M6 26V15M13 26V6M20 26V12M27 26v-6"/>'],
   gate: ['#6fb6a8', '#37796c', '<path d="M16 4.500 26 8.500v7c0 6-4 10-10 12-6-2-10-6-10-12v-7Z"/><path d="m11.500 15.500 3.300 3.300 6-6.300"/>'],
   app: ['#7cb0ff', '#3f7be0', '<path d="m11 10-6 6 6 6M21 10l6 6-6 6M18 6.500 14 25.500"/>'],
+  service: ['#9aa6b8', '#5b6a80', '<circle cx="16" cy="16" r="4"/><path d="M16 5v4M16 23v4M27 16h-4M9 16H5M23.800 8.200l-2.800 2.800M11 21l-2.800 2.800M23.800 23.800 21 21M11 11 8.200 8.200"/>'],
+  file: ['#b8a58c', '#866f50', '<path d="M9 5h10l6 6v16H9Z"/><path d="M19 5v6h6M13 17h8M13 21h8"/>'],
 } as const
 export type Tile = keyof typeof TILES
 
@@ -178,3 +196,15 @@ export function driveSvg(percent: number, width: number, height: number, color: 
 
 const BLOCKS = '▁▂▃▄▅▆▇█'
 export const blocks = (values: readonly number[]) => values.slice(-12).map(v => BLOCKS[Math.min(7, Math.floor(v / 12.5))]!).join('')
+
+// How often an error came in each of the last hours: a column for an hour it came, a faint line under every hour.
+export function hitsSvg(counts: readonly number[], width: number, height: number, color: string): string {
+  const step = width / counts.length
+  const wide = round(step * 0.6)
+  const most = Math.max(1, ...counts)
+  const column = (n: number, count: number) => {
+    const tall = Math.max(2, round((count / most) * (height - 2)))
+    return `<rect x="${round(n * step + (step - wide) / 2)}" y="${round(height - 1 - tall)}" width="${wide}" height="${tall}" rx="${round(wide / 2)}"/>`
+  }
+  return svg(width, height, `<rect y="${height - 1}" width="${width}" height="1" fill="${TRACK}"/><g fill="${color}">${counts.map((c, n) => (c > 0 ? column(n, c) : '')).join('')}</g>`)
+}

@@ -6,6 +6,8 @@ export type Container = Readonly<{
   isUnhealthy: boolean
   // Docker's own words: "Up 3 weeks", "Exited (137) 2 days ago".
   status: string
+  // Docker's short id: a new one under the same name is a container made anew, as a release does.
+  id: string
   // Docker's number: 100 is one core kept busy; null until measured.
   cpu: number | null
   // The measure before, for a bar to start from.
@@ -39,7 +41,7 @@ const MAX_CONTAINERS = 500
 export const SAMPLER = `sample() {
   while :; do
     echo "=h $(head -n 1 /proc/stat | tr -s ' ' ',') $(nproc) $(awk '/^MemTotal|^MemAvailable/{printf "%s ",$2}' /proc/meminfo)$(df -Pk / | awk 'NR==2{print $2,$3}')"
-    docker ps -a --format '{{.Names}}|{{.State}}|{{.Status}}|{{.Image}}' 2>/dev/null | sed -u 's/^/=p /'
+    docker ps -a --format '{{.Names}}|{{.State}}|{{.Status}}|{{.Image}}|{{.ID}}' 2>/dev/null | sed -u 's/^/=p /'
     docker stats --no-stream --format '{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}' 2>/dev/null | sed -u 's/^/=s /'
     echo '=e'
     sleep ${SAMPLE_SECONDS}
@@ -88,9 +90,9 @@ export function createSampler() {
         return false
       }
       if (kind === '=p ' && host && boxes.size < MAX_CONTAINERS) {
-        const [names = '', state = '', status = '', image = ''] = rest.split('|')
+        const [names = '', state = '', status = '', image = '', id = ''] = rest.split('|')
         const name = names.split(',')[0]!
-        if (NAME.test(name)) boxes.set(name, { name, image: tidy(image), isRunning: state === 'running', isUnhealthy: status.includes('(unhealthy)') || state === 'restarting', status: tidy(status), cpu: null, was: before.get(name)?.cpu ?? 0, memory: '' })
+        if (NAME.test(name)) boxes.set(name, { name, image: tidy(image), isRunning: state === 'running', isUnhealthy: status.includes('(unhealthy)') || state === 'restarting', status: tidy(status), id: /^[0-9a-f]{12,64}$/.test(id) ? id : '', cpu: null, was: before.get(name)?.cpu ?? 0, memory: '' })
         return false
       }
       if (kind === '=s ' && host) {

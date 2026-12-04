@@ -3,6 +3,8 @@ import type { ElementTable, RenderElement } from 'claude-code'
 import { barSvg, blocks, cellsSvg, chipSvg, countdownSvg, columnsSvg, dialSvg, dottedSvg, driveSvg, heat, HUES, lineSvg, PAINT, ROOM, spinnerSvg, tileOf, tileSvg, type Line } from './art'
 import { KEEP, type Container, type Stats } from './metrics'
 import type { Advice, Box as Sent } from './ask'
+import { ICON_COLOR, makeIcons } from './icons'
+import { INSET, LIT, ROW, SURFACE } from './look'
 import { gb, sayForecast, useOf } from './disk'
 import { timeOf, type Logs } from './logs'
 import { RESTART_MS } from './restart'
@@ -12,7 +14,6 @@ type Ui = ElementTable
 type Svg = ElementTable<'desktop'>['Svg']
 type Child = RenderElement | RenderElement[] | string | false | null | undefined
 
-const EDGE = '#8080804d'
 // Above this many servers, squares by project come first and only the opened ones are listed.
 const FEW = 12
 const STOPPED_SHOWN = 60
@@ -21,13 +22,10 @@ const STOPPED_SHOWN = 60
 function paint(m: Machine, isWorried: boolean): [string, 'success' | 'error' | 'inactive'] {
   return isWorried ? [PAINT.no, 'error'] : m.isUp ? [PAINT.ok, 'success'] : ['#8e8e93', 'inactive']
 }
-// As text: the colored emoji would not match the rest.
-export const PLAY = '\u25b6\ufe0e'
-export const PAUSE = '\u23f8\ufe0e'
-const AGAIN = '\u21bb'
 
 export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number, act: Act, Begin: () => RenderElement): Child[] {
   const { Box, Text, Button, Input } = ui
+  const { IconButton, Mark, Disclosure, Chip } = makeIcons(ui, Svg)
   const machines = v.machines.filter(m => v.project === '' || m.boxes.some(b => b.project === v.project))
   const worried = worries({ ...v, machines })
   const worryOf = (m: Machine) => worried.find(w => w.machine === m)
@@ -37,8 +35,6 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
 
   const Heading = (title: string, aside = '') => <Box justifyContent="space-between" marginTop="sm"><Text dimColor size="caption" weight="semibold">{title}</Text><Text dimColor size="caption">{aside}</Text></Box>
   const Busy = () => (Svg ? <Svg source={spinnerSvg(18, v.now)} width={18} height={18} alt="请稍等" /> : <Text dimColor>…</Text>)
-  // One sign on a button; its words are for who cannot see it.
-  const Sign = (key: string, sign: string, says: string, press: () => unknown) => <Button key={key} label={says} plain dimColor onPress={() => { void press() }}>{sign}</Button>
 
   // Words for what the pointer is on, beside it and clear of everything else. A width of its own: in the room of what it
   // belongs to each character would stand on a line.
@@ -92,30 +88,36 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
   const Row = (m: Machine, c: Container) => {
     const id = `${m.host}/${c.name}`
     const watched = m.boxes.find(b => b.name === c.name)
+    const kind = watched?.source?.kind
     const note = v.notes.get(id)
+    const isBusy = note?.startsWith('正在') ?? false
+    const hint = watched ? undefined : v.found.get(m.host)?.find(f => f.as === c.name)
     return (
       <Box flexDirection="column" width="100%" rowGap="xs">
-        <Box columnGap="xs" alignItems="center" width="100%" hover={{ scope: `row-${id}` }}>
+        <Box columnGap="xs" alignItems="center" width="100%" {...ROW} hover={{ scope: `row-${id}`, backgroundColor: LIT }}>
           {Svg
-            ? <Svg source={dottedSvg(tileOf(c.name, c.image), 24, !c.isRunning, c.isUnhealthy ? PAINT.no : null, v.now)} width={24 + ROOM} height={24 + ROOM} alt="" />
+            ? <Svg source={dottedSvg(kind ?? tileOf(c.name, c.image), 24, !c.isRunning, c.isUnhealthy ? PAINT.no : null, v.now)} width={24 + ROOM} height={24 + ROOM} alt="" />
             : <Text color={c.isUnhealthy ? 'error' : c.isRunning ? 'success' : 'inactive'}>●</Text>}
           <Box flexGrow={1} width={0} minWidth={0} alignItems="center" columnGap="xs">
             <Button key={`box-${id}`} plain onPress={() => act.box(id)}><Text dimColor={!c.isRunning}>{c.name}</Text></Button>
             {watched && (Svg ? <Svg source={lineSvg('tool', 14, PAINT.now)} width={14} height={14} alt="报错会自动修" /> : <Text color="suggestion">自动修</Text>)}
             {Svg && <Box display="none" hover={{ scope: `row-${id}`, display: 'flex' }} flexGrow={1} width={0} minWidth={0}><Text dimColor size="caption" wrap="truncate-end">{statusText(c.status)}</Text></Box>}
           </Box>
-          {c.isRunning && Svg && <Svg source={barSvg(c.cpu ?? 0, isFresh(v, m.statsAt) ? c.was : null, 54, 6, HUES.cpu)} width={54} height={6} alt="" />}
-          {c.isRunning && <Box width={6} justifyContent="flex-end"><Text size="footnote" tabular>{percent(c.cpu)}</Text></Box>}
-          {c.isRunning && <Box width={8} justifyContent="flex-end"><Text dimColor size="footnote" tabular>{c.memory || '…'}</Text></Box>}
+          {c.isRunning && !kind && Svg && <Svg source={barSvg(c.cpu ?? 0, isFresh(v, m.statsAt) ? c.was : null, 54, 6, HUES.cpu)} width={54} height={6} alt="" />}
+          {kind && <Text dimColor size="caption">{kind === 'service' ? 'systemd 服务' : '日志文件'}</Text>}
+          {c.isRunning && !kind && <Box width={6} justifyContent="flex-end"><Text size="footnote" tabular>{percent(c.cpu)}</Text></Box>}
+          {c.isRunning && !kind && <Box width={8} justifyContent="flex-end"><Text dimColor size="footnote" tabular>{c.memory || '…'}</Text></Box>}
         </Box>
         {v.openBox === id && (
           <Box flexDirection="column" paddingLeft={5} paddingBottom="sm" rowGap="xs" width="100%">
-            <Text size="footnote" dimColor={!c.isUnhealthy} color={c.isUnhealthy ? 'error' : undefined}>{statusText(c.status)}</Text>
+            <Text size="footnote" dimColor={!c.isUnhealthy} color={c.isUnhealthy ? 'error' : undefined}>{kind ? c.status : statusText(c.status)}</Text>
             <Text dimColor mono size="caption" wrap="truncate-end">{c.image}</Text>
-            {Restart(c)}
+            {!kind && Restart(c)}
             {watched && <Text size="footnote">报错会自动修，代码在 {watched.project}</Text>}
-            {!watched && (note === '正在检查…' ? Busy() : <Input key={`link-${id}`} placeholder="填代码目录，报错就自动修，例如 ~/code/shop" submitLabel="开启" onSubmit={text => { if (text.trim()) void act.link(m.host, c.name, text) }} />)}
-            {note && note !== '正在检查…' && !watched && <Text size="footnote" color="warning">{note}</Text>}
+            {watched && <Box columnGap="sm" alignItems="center"><Text dimColor size="footnote">小问题自动合并</Text><Button key={`auto-${watched.project}`} label={v.autoMerge.includes(watched.project) ? '自动合并已开，点一下关闭' : '自动合并已关，点一下打开'} plain onPress={() => { void act.auto(watched.project) }}><Text size="footnote" color={v.autoMerge.includes(watched.project) ? 'success' : undefined} dimColor={!v.autoMerge.includes(watched.project)}>{v.autoMerge.includes(watched.project) ? '开' : '关'}</Text></Button></Box>}
+            {hint && !isBusy && <Box columnGap="sm" alignItems="center"><Text size="footnote">对应 GitHub 项目 {hint.slug}</Text><Button key={`adopt-${id}`} label="开启自动修" variant="primary" onPress={() => { void act.adopt(m.host, c.name) }} /></Box>}
+            {!watched && (isBusy ? <Box columnGap="sm" alignItems="center">{Busy()}<Text dimColor size="footnote">{note}</Text></Box> : <Input key={`link-${id}`} placeholder={hint ? '或者填别的代码目录' : '填代码目录，报错就自动修，例如 ~/code/shop'} submitLabel="开启" onSubmit={text => { if (text.trim()) void act.link(m.host, c.name, text) }} />)}
+            {note && !isBusy && !watched && <Text size="footnote" color="warning">{note}</Text>}
             {v.advice && Said(v.advice)}
             {v.logs && Log(v.logs, { name: c.name, image: c.image, status: c.status })}
           </Box>
@@ -128,7 +130,7 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
   const Restart = (c: Container) => {
     const job = v.restart
     const what = c.isRunning ? '重启' : '启动'
-    if (!job) return <Box><Button key="restart" label={`${what}这个容器`} onPress={() => { void act.restart('later', !c.isRunning) }}>{`${c.isRunning ? AGAIN : PLAY} ${what}`}</Button></Box>
+    if (!job) return <Box><Button key="restart" label={`${what}这个容器`} onPress={() => { void act.restart('later', !c.isRunning) }}>{what}</Button></Box>
     if (job.state === 'waiting') {
       const left = Math.max(0, job.at - v.now)
       return (
@@ -141,7 +143,7 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
       )
     }
     if (job.state === 'doing') return <Box columnGap="sm" alignItems="center">{Busy()}<Text size="footnote" color="suggestion">正在{job.isStart ? '启动' : '重启'}…</Text></Box>
-    return <Text size="footnote" color={job.state === 'done' ? 'success' : 'warning'}>{job.state === 'done' ? `✓ ${job.says}` : `${job.isStart ? '启动' : '重启'}没有成功：${job.says}`}</Text>
+    return <Box columnGap="xs" alignItems="center">{Mark(job.state === 'done' ? 'check' : 'alert', job.state === 'done' ? ICON_COLOR.ok : ICON_COLOR.warn)}<Text size="footnote" color={job.state === 'done' ? 'success' : 'warning'}>{job.state === 'done' ? job.says : `${job.isStart ? '启动' : '重启'}没有成功：${job.says}`}</Text></Box>
   }
 
   // The newest at the bottom, as a terminal has them; what went wrong in red.
@@ -150,7 +152,7 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     const lines = (l.onlyTrouble ? trouble : l.lines).slice(-l.shown)
     const hidden = (l.onlyTrouble ? trouble : l.lines).length - lines.length
     return (
-      <Box flexDirection="column" width="100%" borderStyle="round" borderColor={EDGE} paddingX="sm" paddingY="xs" marginTop="xs">
+      <Box flexDirection="column" width="100%" {...INSET} paddingX="sm" paddingY="xs" marginTop="xs">
         <Box columnGap="sm" alignItems="center" width="100%">
           <Box flexGrow={1} width={0} minWidth={0} columnGap="xs" alignItems="center">
             <Text size="caption" weight="semibold">日志</Text>
@@ -158,10 +160,10 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
           </Box>
           {trouble.length > 0 && <Button key="logs-trouble" plain onPress={() => { void act.logs('trouble') }}><Text size="caption" color={l.onlyTrouble ? 'error' : undefined} dimColor={!l.onlyTrouble} weight={l.onlyTrouble ? 'semibold' : 'regular'}>只看报错 {trouble.length}</Text></Button>}
           {l.lines.length > 0 && !v.advice && <Button key="ask-offer" plain onPress={() => { void act.ask('offer', box) }}><Text size="caption" color="suggestion">问 Claude</Text></Button>}
-          {Sign('logs-again', AGAIN, '重新读取日志', () => act.logs('again'))}
+          {IconButton('logs-again', 'refresh', '重新读取日志', () => act.logs('again'))}
         </Box>
         {l.problem && <Text size="footnote" color="warning">{l.problem}</Text>}
-        {hidden > 0 && <Button key="logs-more" plain dimColor onPress={() => { void act.logs('more') }}>↑ 再往前 {Math.min(40, hidden)} 行</Button>}
+        {hidden > 0 && <Button key="logs-more" plain dimColor onPress={() => { void act.logs('more') }}>再往前 {Math.min(40, hidden)} 行</Button>}
         {lines.length === 0 && !l.isLoading && !l.problem && <Text dimColor size="footnote">{l.onlyTrouble ? '没有报错' : '没有日志'}</Text>}
         {lines.map(x => (
           <Box columnGap="sm" width="100%" alignItems="flex-start">
@@ -178,18 +180,18 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     const color = { high: PAINT.no, medium: PAINT.warn, low: PAINT.ok }[a.urgency]
     const level = { high: '要尽快处理', medium: '需要留意', low: '不急' }[a.urgency]
     if (a.state === 'offered') return (
-      <Box flexDirection="column" rowGap="xs" width="100%" borderStyle="round" borderColor={EDGE} paddingX="sm" paddingY="xs" marginTop="xs">
+      <Box flexDirection="column" rowGap="xs" width="100%" {...INSET} paddingX="sm" paddingY="xs" marginTop="xs">
         <Text size="footnote">会把最近 {a.lines} 行日志和容器状态发给 Claude{a.hidden > 0 ? `，已遮掉 ${a.hidden} 处像密码、密钥、邮箱或 IP 的内容` : ''}。服务器名不发。</Text>
         <Box columnGap="sm" alignItems="center"><Button key="ask-send" label="发送" variant="primary" onPress={() => { void act.ask('send') }} /><Button key="ask-drop" label="取消" plain dimColor onPress={() => { void act.ask('drop') }} /></Box>
       </Box>
     )
     return (
-      <Box flexDirection="column" rowGap="xs" width="100%" borderStyle="round" borderColor={EDGE} paddingX="sm" paddingY="xs" marginTop="xs">
+      <Box flexDirection="column" rowGap="xs" width="100%" {...INSET} paddingX="sm" paddingY="xs" marginTop="xs">
         <Box columnGap="sm" alignItems="center" width="100%">
           {Svg && <Svg source={tileSvg('brain', 20)} width={20} height={20} alt="" />}
           <Box flexGrow={1} width={0} minWidth={0}><Text size="footnote" weight="semibold">Claude 的看法</Text></Box>
-          {a.state === 'answered' && <Text size="caption" color={Svg ? color : a.urgency === 'high' ? 'error' : a.urgency === 'medium' ? 'warning' : 'success'}>● {level}</Text>}
-          {Sign('ask-drop', '✕', '收起 Claude 的看法', () => act.ask('drop'))}
+          {a.state === 'answered' && (Svg ? Chip(level, color) : <Text size="caption" color={a.urgency === 'high' ? 'error' : a.urgency === 'medium' ? 'warning' : 'success'}>● {level}</Text>)}
+          {IconButton('ask-drop', 'close', '收起 Claude 的看法', () => act.ask('drop'))}
         </Box>
         {a.state === 'asking' && <Box columnGap="sm" alignItems="center">{Busy()}<Text dimColor size="footnote">正在看最近 {a.lines} 行日志…</Text></Box>}
         {a.state === 'failed' && <Box columnGap="sm" alignItems="center"><Text size="footnote" color="warning">{a.problem}</Text><Button key="ask-send" label="再问一次" plain onPress={() => { void act.ask('send') }} /></Box>}
@@ -220,10 +222,46 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     )
   }
 
+  // What runs there and was built from a GitHub project: one press and its errors are fixed too.
+  const Found = (m: Machine) => {
+    const items = v.found.get(m.host) ?? []
+    if (items.length === 0) return null
+    const noteOf = (as: string) => v.notes.get(`${m.host}/${as}`)
+    const short = (folder: string) => folder.replace(/^\/(Users|home)\/[^/]+/, '~')
+    return (
+      <Box flexDirection="column" width="100%" {...INSET} paddingX="sm" paddingY="xs" rowGap="xs">
+        <Box columnGap="sm" alignItems="center" width="100%">
+          {Svg && <Svg source={lineSvg('tool', 16, PAINT.now)} width={16} height={16} alt="" />}
+          <Box flexDirection="column" flexGrow={1} width={0} minWidth={0}>
+            <Text size="footnote" weight="semibold">{`发现 ${items.length} 个能对上 GitHub 项目`}</Text>
+            <Text dimColor size="caption">开启后，它们报错就让 Claude 自动修</Text>
+          </Box>
+          {items.length > 1 && items.some(f => !noteOf(f.as)?.startsWith('正在')) && <Button key={`adopt-${m.host}-all`} label="全部开启" onPress={() => { void act.adopt(m.host, '*') }} />}
+        </Box>
+        {items.map(f => {
+          const note = noteOf(f.as)
+          const isBusy = note?.startsWith('正在')
+          return (
+            <Box columnGap="sm" alignItems="center" width="100%" {...ROW}>
+              {Svg && <Svg source={tileSvg(f.kind === 'service' ? 'service' : tileOf(f.as, f.slug), 22)} width={22} height={22} alt="" />}
+              <Box flexDirection="column" flexGrow={1} width={0} minWidth={0}>
+                <Text size="footnote">{f.as} <Text dimColor>· {f.slug}</Text></Text>
+                <Text size="caption" dimColor={!note || isBusy} color={note && !isBusy ? 'warning' : undefined} wrap="truncate-end">{isBusy ? note : note ?? (f.folder ? `本机代码在 ${short(f.folder)}` : '本机还没有这个项目，开启时会先下载')}</Text>
+              </Box>
+              {isBusy ? Busy() : <Button key={`adopt-${m.host}/${f.as}`} label="开启" onPress={() => { void act.adopt(m.host, f.as) }} />}
+            </Box>
+          )
+        })}
+      </Box>
+    )
+  }
+
   const Card = (m: Machine) => {
     const s = m.isUp ? m.stats : null
     const open = isOpen(m)
     const on = s?.containers.filter(c => c.isRunning) ?? []
+    // What is watched and is no container: a service, a log file. Shown from what its connection says.
+    const others: Container[] = m.boxes.filter(b => b.source).map(b => ({ name: b.name, image: b.source!.ref, isRunning: b.isUp, isUnhealthy: false, status: b.state, id: '', cpu: null, was: 0, memory: '' }))
     const off = s?.containers.filter(c => !c.isRunning) ?? []
     const worry = worryOf(m)
     const advice = v.incidents.find(i => i.finding.kind === 'exit' && i.places.some(p => m.boxes.some(b => !b.isUp && p === `${m.host}/${b.name}`)))
@@ -231,12 +269,12 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     const isNew = isFresh(v, m.statsAt)
     const was = (trend: readonly number[]) => (isNew ? trend.at(-2) ?? 0 : null)
     return (
-      <Box flexDirection="column" width="100%" borderStyle="round" borderColor={EDGE} paddingX="md" paddingY="sm" rowGap="sm">
+      <Box flexDirection="column" width="100%" {...SURFACE} paddingX="md" paddingY="sm" rowGap="sm">
         <Box columnGap="sm" alignItems="center" width="100%">
           {Svg ? <Svg source={dottedSvg('server', 34, !m.isUp, color, v.now)} width={34 + ROOM} height={34 + ROOM} alt={worry ? worry.says : m.state} /> : <Text color={key}>●</Text>}
           <Box flexDirection="column" flexGrow={1} width={0} minWidth={0}>
-            <Button key={`machine-${m.host}`} plain onPress={() => act.unfoldMachine(m.host)}><Text weight="semibold">{m.host}</Text> <Text dimColor>{open ? '▾' : '▸'}</Text></Button>
-            <Box paddingLeft={Svg ? 0.75 : 0}><Text size="footnote" dimColor={!worry} color={worry ? 'error' : undefined}>{worry?.says ?? v.notes.get(m.host) ?? (s ? `${on.length} 个运行中` : m.isUp ? '读取中' : m.state)}</Text></Box>
+            <Box columnGap="xs" alignItems="center"><Button key={`machine-${m.host}`} plain onPress={() => act.unfoldMachine(m.host)}><Text weight="semibold">{m.host}</Text></Button>{IconButton(`machine-${m.host}-icon`, open ? 'down' : 'right', open ? '收起' : '展开', () => act.unfoldMachine(m.host))}</Box>
+            <Box paddingLeft={Svg ? 0.75 : 0}>{worry && Svg ? Chip(worry.says, ICON_COLOR.no) : <Text size="footnote" dimColor={!worry} color={worry ? 'error' : undefined}>{worry?.says ?? v.notes.get(m.host) ?? (s ? `${on.length} 个运行中` : m.isUp ? '读取中' : m.state)}</Text>}</Box>
           </Box>
           {!open && s && (Svg
             ? ([['cpu', s.cpu ?? 0, was(s.cpuTrend), `CPU ${percent(s.cpu)}，${s.cores} 核`], ['memory', s.memory, was(s.memoryTrend), `内存 ${percent(s.memory)}，${s.memoryText}`], ['disk', s.disk, null, [`磁盘 ${percent(s.disk)}，${s.diskText}`, m.forecast?.state === 'filling' ? sayForecast(m.forecast, v.now) : ''].filter(Boolean).join('，')]] as const).map(([line, now, before, says]) => (
@@ -247,14 +285,16 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
             ))
             : <Text dimColor>CPU {percent(s.cpu)} 内存 {percent(s.memory)} 磁盘 {percent(s.disk)}</Text>)}
           {advice && <Button key={`advice-${m.host}`} label="看建议" onPress={() => act.open(advice.id)} />}
-          {m.isLost && v.isLeader && Sign(`reconnect-${m.host}`, AGAIN, `重新连接 ${m.host}`, () => act.reconnect(m.host))}
-          {Sign(`disconnect-${m.host}`, PAUSE, `先不看 ${m.host}`, () => act.disconnect(m.host))}
+          {m.isLost && v.isLeader && IconButton(`reconnect-${m.host}`, 'refresh', `重新连接 ${m.host}`, () => act.reconnect(m.host))}
+          {IconButton(`disconnect-${m.host}`, 'pause', `先不看 ${m.host}`, () => act.disconnect(m.host))}
         </Box>
         {open && m.isUp && !s && Busy()}
         {open && s && Vitals(m, s, isNew)}
         {open && s && Docker(m.host, s)}
+        {open && Found(m)}
         {open && on.length > 0 && <Box flexDirection="column" width="100%">{Columns()}{on.map(c => Row(m, c))}</Box>}
-        {open && off.length > 0 && <Button key={`stopped-${m.host}`} plain dimColor onPress={() => act.unfoldStopped(m.host)}>{v.openStopped.has(m.host) ? '▾' : '▸'} 已停止 {off.length}</Button>}
+        {open && others.length > 0 && <Box flexDirection="column" width="100%"><Text dimColor size="caption" weight="semibold">服务和日志文件</Text>{others.map(c => Row(m, c))}</Box>}
+        {open && off.length > 0 && Disclosure(`stopped-${m.host}`, v.openStopped.has(m.host), `已停止 ${off.length}`, () => act.unfoldStopped(m.host), true)}
         {open && v.openStopped.has(m.host) && <Box flexDirection="column" width="100%">{off.slice(0, STOPPED_SHOWN).map(c => Row(m, c))}</Box>}
       </Box>
     )
@@ -267,7 +307,7 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     const groups: [string, string, Machine[]][] = [...projects.map(p => [p, nameOf(p), machines.filter(m => m.boxes.some(b => b.project === p))] as [string, string, Machine[]]), ['', '只查看', machines.filter(m => m.boxes.length === 0)]]
     return [...worried.map(w => Card(w.machine)), ...groups.filter(([, , mine]) => mine.length > 0).flatMap(([id, name, mine]) => [
       <Box columnGap="md" alignItems="center" width="100%">
-        <Button key={`project-${id}`} plain onPress={() => act.unfold(id)}>{v.openProjects.has(id) ? '▾' : '▸'} <Text weight="semibold">{name}</Text></Button>
+        {Disclosure(`project-${id}`, v.openProjects.has(id), <Text weight="semibold">{name}</Text>, () => act.unfold(id))}
         <Box flexGrow={1} width={0} minWidth={0}>{Svg ? <Svg source={cellsSvg(mine.map(m => colors(m)[0]), Math.max(8, Math.floor(columns / 4)))} alt={`${mine.length} 台服务器`} /> : <Text>{mine.map(m => <Text color={colors(m)[1]}>■</Text>)}</Text>}</Box>
         <Text dimColor size="footnote">{mine.length} 台</Text>
       </Box>,
@@ -280,10 +320,10 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     const note = v.notes.get(k.name)
     const isBusy = note === '正在连接…'
     return (
-      <Box columnGap="sm" alignItems="center" width="100%" paddingX={isFirst ? undefined : 'md'}>
+      <Box key={`known-${k.name}`} columnGap="sm" alignItems="center" width="100%" {...ROW} paddingX={isFirst ? 'xs' : 'md'} hover={{ backgroundColor: LIT }}>
         {Svg && <Svg source={tileSvg('server', 28, true)} width={28} height={28} alt="" />}
         <Box flexDirection="column" flexGrow={1} width={0} minWidth={0}><Text dimColor={!isFirst}>{k.name}</Text>{note && !isBusy && <Text size="footnote" color="warning">{note}</Text>}</Box>
-        {isBusy ? Busy() : isFirst ? <Button key={`connect-${k.name}`} label="连接" variant="primary" onPress={() => { void act.connect(k.name) }} /> : Sign(`connect-${k.name}`, PLAY, `连接 ${k.name}`, () => act.connect(k.name))}
+        {isBusy ? Busy() : isFirst ? <Button key={`connect-${k.name}`} label="连接" variant="primary" onPress={() => { void act.connect(k.name) }} /> : IconButton(`connect-${k.name}`, 'play', `连接 ${k.name}`, () => act.connect(k.name), ICON_COLOR.now)}
       </Box>
     )
   })

@@ -24,15 +24,13 @@ for (const [surface, columns] of [['desktop', 150], ['desktop', 100], ['desktop'
   })
 }
 
-test('pointing at a closed row tells of its PR without a click', async ($, on) => {
+test('pointing at a row lights it and moves nothing: no hidden part of it opens', async ($, on) => {
   const w = world(on, busy)
   await $.session.start(begin)
   await w.clock.advance(60_000)
   const ui = await $.ui.mount(pane('desktop', 45))
   await ui.press({ key: 'open-1' })
-  const drawn = JSON.stringify(await ui.drawn())
-  expect(drawn).toContain('"scope":"incident-1","display":"flex"')
-  expect(await ui.find(gone('PR #7，2 个文件，\\+11 −0'))).toBeDefined()
+  expect(JSON.stringify(await ui.drawn())).not.toContain('"display":"flex"')
   await ui.unmount()
 })
 

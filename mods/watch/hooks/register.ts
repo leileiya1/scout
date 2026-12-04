@@ -1,14 +1,18 @@
 import type { EngineInterface, Register } from 'claude-code'
-import { askAll, close, DOING, DONE, merge, readDiff, undo, type Diff, type Kind } from './actions'
+import { askAll, close, diffOf, DOING, DONE, fetchDiff, merge, undo, type Kind } from './actions'
 import { readText, reported, unconnected, writeText } from './around'
 import { adviceOf, askClaude, dropAdvice, offer } from './ask'
-import { edit } from './commands'
+import { answer } from './commands'
 import { createHistory, readHistory, readUse } from './disk'
 import { createJournal, readEvents, tellAloud } from './events'
 import { reach } from './connect'
+import { sendDigest } from './digest'
+import { clone, discover, forget, foundOf } from './discover'
 import { fix } from './fix'
-import { canStartOver, emptyBook, keepPr, openBook, record, retry, sendBack, standing, startOver, takeNext, titleOf, type Book, type Incident } from './incidents'
+import { canStartOver, emptyBook, ignore, keepPr, openBook, record, retry, sendBack, standing, startOver, takeNext, titleOf, type Book, type Incident } from './incidents'
 import { createReader } from './log'
+import { machinesOf as xmachinesOf, runningOf } from './machines'
+import { autoMerges, followDeploys } from './autopilot'
 import { cancelRestart, drainNotes, jobOf, restartLater } from './restart'
 import { changeLogs, closeLogs, freshen, logsOf, readLogs } from './logs'
 import { createSampler, type Stats } from './metrics'
@@ -50,6 +54,7 @@ const openProjects = new Set<string>()
 const openMachines = new Set<string>()
 const closedMachines = new Set<string>()
 const openStopped = new Set<string>()
+const folds = new Set<string>()
 let openBox = ''
 // What is being done with a server or container, or came of it, by its name.
 const notes = new Map<string, string>()
@@ -62,7 +67,6 @@ let drawn = ''
 const pending = new Map<number, { kind: Kind; at: number; cancel: () => void }>()
 const busy = new Map<number, string>()
 const said = new Map<number, string>()
-const diffs = new Map<string, Diff | string>()
 const askedAt = new Map<number, number>()
 let saved = ''
 let saving: Promise<void> = Promise.resolve()
@@ -184,9 +188,22 @@ async function askGitHub($: EngineInterface) {
   await save($)
 }
 
+// Merges what the person let go by itself, and follows merged fixes to the servers.
+async function autopilot($: EngineInterface) {
+  const now = await $.clock.now()
+  for (const i of autoMerges(book.incidents, config?.autoMerge ?? [], now)) {
+    if (busy.has(i.id) || pending.has(i.id)) continue
+    // Tried once: what stops it (CI, a conflict, a new commit) is the person's to look at.
+    Object.assign(i, { autoAt: null, isManual: true, isAutoMerged: true })
+    void perform($, i.id, 'merge')
+  }
+  if (await followDeploys($, book.incidents, runningOf(servers), now)) await save($)
+  if (config && allHosts(config).length > 0) await sendDigest($, home, journal.events(), book.incidents, now, config.isQuiet || config.isPaused)
+}
+
 async function work($: EngineInterface) {
   if (isFixing || !config || config.isPaused) return
-  const incident = takeNext(book, await $.clock.now())
+  const incident = takeNext(book, await $.clock.now(), config.fixesPerHour)
   if (!incident) return
   isFixing = true
   try {
@@ -228,6 +245,8 @@ async function lead($: EngineInterface) {
         }
         book = opened
         journal = createJournal(readEvents(await readText($, `${home}/events.json`), now))
+        // What the record holds now is known; anything after this is news, however soon it comes.
+        journal.see([], book.incidents, now)
         disks = createHistory(readHistory(await readText($, `${home}/disk.json`)))
         startedAt = new Date(now).toISOString()
         ledFrom = now
@@ -237,6 +256,7 @@ async function lead($: EngineInterface) {
           await reconcile($)
           void work($)
           void askGitHub($)
+          await autopilot($)
           void freshen($)
           await refresh($)
         })
@@ -287,14 +307,12 @@ async function refresh($: EngineInterface) {
   const machines = machinesOf(config, now)
   const fresh = journal.see(machines, book.incidents, now, drainNotes())
   if (fresh.length > 0) await writeText($, home, 'events.json', JSON.stringify(journal.events()))
-  if (fresh.length > 0 && !config?.isQuiet && !config?.isPaused) void tellAloud($, fresh, now)
+  if (fresh.length > 0 && !config?.isQuiet && !config?.isPaused) void tellAloud($, fresh, now, config?.muted)
   const next = JSON.stringify([machines, book.incidents, config, problem, journal.events().length])
   if (next !== drawn) $.ui.invalidate('ui.render')
   drawn = next
   await writeText($, home, 'live.json', JSON.stringify({ at: now, machines }))
 }
-
-const READING = { connecting: '连接中', running: '运行中', stopped: '已停止', gone: '找不到容器' }
 
 // What the panel and the status text show. A window that does not listen reads what the other wrote.
 async function look($: EngineInterface): Promise<View> {
@@ -305,34 +323,19 @@ async function look($: EngineInterface): Promise<View> {
   const g = groups({ incidents: b.incidents, project })
   const opened = openedOf({ incidents: b.incidents, project }, chosen)
   return {
-    now, isLeader, isClaiming: !isLeader && now - claimedAt < CLAIM_MS, turnedAt, tab: tab !== 'first' ? tab : g.yours.length + g.working.length > 0 ? 'todo' : 'servers', project, isWriting, areTestsShown, openProjects, busy, said, opened, openMachines, closedMachines, openStopped, openBox, notes, logs: logsOf(openBox), advice: adviceOf(openBox), restart: jobOf(openBox),
+    now, isLeader, isClaiming: !isLeader && now - claimedAt < CLAIM_MS, turnedAt, tab: tab !== 'first' ? tab : g.yours.length + g.working.length > 0 ? 'todo' : 'servers', project, isWriting, areTestsShown, openProjects, busy, said, opened, openMachines, closedMachines, openStopped, folds, openBox, notes, logs: logsOf(openBox), advice: adviceOf(openBox), restart: jobOf(openBox),
     pending: new Map([...pending].map(([id, p]) => [id, { kind: p.kind, left: Math.max(0, p.at - now) }])),
-    diff: diffs.get(b.incidents.find(i => i.id === opened)?.pr?.head ?? '') ?? null,
+    diff: diffOf(b.incidents.find(i => i.id === opened)?.pr),
     problem: problem || (c ? '' : '~/.aiops-watch/config.json 格式不对'),
     isPaused: c?.isPaused ?? false,
-    incidents: b.incidents, isQuiet: c?.isQuiet ?? false,
+    incidents: b.incidents, isQuiet: c?.isQuiet ?? false, autoMerge: c?.autoMerge ?? [], fixesPerHour: c?.fixesPerHour ?? 5, model: c?.model ?? 'sonnet',
     events: isLeader ? journal.events() : readEvents(await readText($, `${home}/events.json`), now),
-    machines, known: await unconnected($, machines.map(m => m.host), c?.resting ?? []),
+    machines, known: await unconnected($, machines.map(m => m.host), c?.resting ?? []), muted: c?.muted ?? [],
+    found: new Map(machines.map(m => [m.host, foundOf(m.host).filter(f => !m.boxes.some(b => b.name === f.as))])),
   }
 }
 
-function machinesOf(c: Config | null, now = 0): Machine[] {
-  return (c ? allHosts(c) : []).map(host => {
-    const server = servers.get(host)
-    const isUp = server?.state === 'up'
-    return {
-      // One break that mends at once is nothing to look up for.
-      host, isUp, isLost: !!server && !isUp && server.failures > 1,
-      state: c?.isPaused ? '已暂停' : isUp ? '已连接' : server?.state ?? '连接中',
-      stats: shown.get(host)?.stats ?? null, statsAt: shown.get(host)?.at ?? 0, forecast: shown.has(host) ? disks.forecast(host, now) : null,
-      boxes: c!.targets.filter(t => t.host === host).map(t => {
-        const state = isUp ? server.readers.get(idOf(t))?.state() ?? 'connecting' : null
-        return { name: t.container, project: t.repo, state: state ? READING[state] : '', isUp: state !== 'stopped' && state !== 'gone' }
-      }),
-    }
-  })
-}
-
+const machinesOf = (c: Config | null, now = 0) => xmachinesOf(c, servers, shown, host => disks.forecast(host, now))
 
 // Only ever from a press in the panel; there is no command for these, so nothing that writes prompts can reach them.
 // Nothing is asked twice: it waits a few seconds, in sight, and can be taken back until then.
@@ -377,18 +380,6 @@ async function perform($: EngineInterface, id: number, kind: Kind) {
   }
 }
 
-// The opened incident's change, fetched once per commit.
-async function fetchDiff($: EngineInterface, v: View) {
-  const pr = v.incidents.find(i => i.id === v.opened)?.pr
-  if (!pr || diffs.has(pr.head)) return
-  diffs.set(pr.head, '正在读取改动…')
-  const diff = await readDiff($, pr)
-  diffs.set(pr.head, diff)
-  // Not kept when it failed: the next look tries again, but not before a while.
-  if (typeof diff === 'string') $.clock.after(60_000, () => { diffs.delete(pr.head) })
-  $.ui.invalidate('ui.render')
-}
-
 async function change($: EngineInterface, next: (c: Config) => Config) {
   const current = parseConfig(await readText($, `${home}/config.json`))
   if (!current) return
@@ -404,10 +395,11 @@ async function connect($: EngineInterface, host: string) {
   notes.set(host, '正在连接…')
   $.ui.invalidate('ui.render')
   const trouble = await reach($, host)
-  if (trouble) notes.set(host, trouble)
+  if (trouble) notes.set(host, trouble.says)
   else notes.delete(host)
-  if (trouble?.startsWith('连不上') || trouble?.startsWith('不是')) return $.ui.invalidate('ui.render')
+  if (trouble && !trouble.isUp) return $.ui.invalidate('ui.render')
   openMachines.add(host)
+  forget(host)
   await change($, c => ({ ...c, hosts: [...c.hosts.filter(h => h !== host), host], resting: c.resting.filter(h => h !== host) }))
 }
 
@@ -422,6 +414,19 @@ async function link($: EngineInterface, host: string, box: string, text: string)
   $.ui.invalidate('ui.render')
   notes.set(id, await command($, `add ${host} ${box} "${folder.trim()}"${test.length > 0 ? ` -- ${test.join(' -- ').trim()}` : ''}`))
   $.ui.invalidate('ui.render')
+}
+
+// What was found on a server, linked to its code on this Mac; where there is none, that is downloaded first.
+async function adopt($: EngineInterface, host: string, as: string) {
+  for (const f of foundOf(host).filter(x => as === '*' || x.as === as)) {
+    const id = `${host}/${f.as}`
+    if (notes.get(id)?.startsWith('正在')) continue
+    notes.set(id, f.folder ? '正在检查…' : '正在下载代码…')
+    $.ui.invalidate('ui.render')
+    const folder = f.folder ?? (await clone($, `${home}/repos`, f.slug))
+    notes.set(id, typeof folder === 'string' ? await command($, `add ${host} ${f.kind === 'service' ? `service:${f.ref}` : f.ref} "${folder}"`) : folder.error)
+    $.ui.invalidate('ui.render')
+  }
 }
 
 const setPaused = ($: EngineInterface, isPaused: boolean | null) => change($, c => ({ ...c, isPaused: isPaused ?? !c.isPaused }))
@@ -439,29 +444,17 @@ async function again($: EngineInterface, id: number): Promise<boolean> {
 }
 
 async function command($: EngineInterface, args: string): Promise<string> {
-  const [verb = '', ...words] = args.trim().split(/\s+/)
   const current = parseConfig(await readText($, `${home}/config.json`))
-  if (verb === '') {
-    return describe(await look($))
-  }
-  if (!current) return '~/.aiops-watch/config.json 格式不对，请先改好或移走它'
-  const answer = await edit($, args, current, home.replace(/\/[^/]*$/, ''))
-  if (answer?.next) {
-    await writeText($, home, 'config.json', JSON.stringify(answer.next, null, 2) + '\n')
-    await begin($)
-    if (isLeader) await reconcile($)
-  }
-  if (answer) return answer.text
-  if (verb === 'pause' || verb === 'resume') {
-    await setPaused($, verb === 'pause')
-    return verb === 'pause' ? '已暂停监听和新的修复，正在进行的修复会做完' : '已恢复，会从暂停的位置接着读'
-  }
-  if (verb === 'retry') {
-    if (!isLeader) return '请到负责监听的那个 Claude 窗口里操作'
-    const id = Number(words[0]?.replace('#', ''))
-    return (await again($, id)) ? `#${id} 已重新排队` : '只能重试没修好、只分析过、已关闭或已撤销的异常。用法：/scout retry <编号>'
-  }
-  return 'add / remove / check / pause / resume / retry / panel，留空看状态'
+  return answer($, args, current, home.replace(/\/[^/]*$/, ''), {
+    status: async () => describe(await look($)),
+    write: async next => {
+      await writeText($, home, 'config.json', JSON.stringify(next, null, 2) + '\n')
+      await begin($)
+      if (isLeader) await reconcile($)
+    },
+    pause: isPaused => setPaused($, isPaused),
+    retry: async id => isLeader && (await again($, id)),
+  })
 }
 
 // Once, so a pane the person closed stays closed when the app attaches again. Small where it is set up already: there it
@@ -501,8 +494,8 @@ export const register: Register = on => {
     const Svg = e.surface === 'desktop' ? $.ui.resolve(e).Svg : undefined
     const v = await look($)
     if (e.props.placement === 'widget') return drawGlance(ui, Svg, v)
-    if (v.tab !== 'servers') void fetchDiff($, v)
-    for (const m of v.machines) if (m.isUp && (openMachines.has(m.host) || (v.machines.length === 1 && !closedMachines.has(m.host)))) void readUse($, m.host)
+    if (v.tab !== 'servers') void fetchDiff($, v.incidents.find(i => i.id === v.opened)?.pr)
+    for (const m of v.machines) if (m.isUp && (openMachines.has(m.host) || (v.machines.length === 1 && !closedMachines.has(m.host)))) void Promise.all([readUse($, m.host), discover($, m.host, home.replace(/\/[^/]*$/, ''), `${home}/repos`, config?.targets.map(t => t.repo) ?? [])])
     // Takes what was just changed, so a change and its drawing fit on one line.
     const redraw = (_changed?: unknown) => { $.ui.invalidate('ui.render') }
     const flip = (open: Set<string>, key: string) => redraw(open.delete(key) || open.add(key))
@@ -529,6 +522,7 @@ export const register: Register = on => {
         redraw()
       },
       unfold: repo => flip(openProjects, repo),
+      fold: key => flip(folds, key),
       unfoldMachine: host => {
         const isOpen = openMachines.has(host) || (v.machines.length === 1 && !closedMachines.has(host))
         openMachines[isOpen ? 'delete' : 'add'](host)
@@ -547,7 +541,7 @@ export const register: Register = on => {
       unfoldStopped: host => flip(openStopped, host),
       box: id => {
         openBox = openBox === id ? '' : id
-        if (openBox) void readLogs($, openBox)
+        if (openBox) void readLogs($, openBox, config?.targets.find(t => idOf(t) === openBox)?.source)
         else closeLogs()
         dropAdvice()
         redraw()
@@ -555,6 +549,10 @@ export const register: Register = on => {
       connect: host => connect($, host),
       disconnect: host => disconnect($, host),
       link: (host, box, text) => link($, host, box, text),
+      adopt: (host, as) => adopt($, host, as),
+      // Counted and left alone from now on, or taken up again.
+      ignore: async id => redraw(isLeader && book.incidents.some(i => i.id === id && ignore(i)) && (await save($), void work($))),
+      mute: place => change($, c => ({ ...c, muted: c.muted.includes(place) ? c.muted.filter(p => p !== place) : [...c.muted, place] })),
       tests: () => redraw(areTestsShown = !areTestsShown),
       later: (id, kind) => later($, id, kind),
       takeBack: id => redraw(takeBack(id)),
@@ -577,6 +575,13 @@ export const register: Register = on => {
       },
       reconnect: host => servers.get(host)?.wake(),
       pause: () => setPaused($, null),
+      keep: async id => {
+        const i = isLeader && book.incidents.find(x => x.id === id)
+        if (i) Object.assign(i, { autoAt: null, isManual: true })
+        redraw(await save($))
+      },
+      set: patch => change($, c => ({ ...c, ...patch })),
+      auto: repo => change($, c => ({ ...c, autoMerge: c.autoMerge.includes(repo) ? c.autoMerge.filter(r => r !== repo) : [...c.autoMerge, repo] })),
       quiet: () => change($, c => ({ ...c, isQuiet: !c.isQuiet })),
       claim: () => claim($),
     })

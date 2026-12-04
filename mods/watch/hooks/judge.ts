@@ -1,5 +1,5 @@
 // Small or big is decided here, by rules, never by what Claude says of its own work.
-// Trial run: the answer is shown, nothing is merged by it.
+// Small ones are merged without a press only in projects the person has let go (autopilot.ts).
 import type { Incident } from './incidents'
 
 export type Change = Readonly<{ path: string; added: number; removed: number; isTest: boolean; isNew: boolean }>

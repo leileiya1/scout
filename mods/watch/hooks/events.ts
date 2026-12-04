@@ -5,6 +5,8 @@ import type { EngineInterface } from 'claude-code'
 import { sayForecast } from './disk'
 import { titleOf, type Incident } from './incidents'
 import { isHandled } from './restart'
+import { sayCause } from './story'
+import type { Stats } from './metrics'
 import type { Machine } from './view'
 
 export type Level = 'bad' | 'warn' | 'good' | 'info'
@@ -22,7 +24,12 @@ export function uptimeOf(status: string): number | null {
 }
 const exitOf = (status: string) => /^Exited \((\d+)\)/.exec(status)?.[1] ?? null
 
-type Seen = { isLost: boolean; days: number | null; disk: number; memory: number; boxes: Map<string, { isRunning: boolean; isUnhealthy: boolean; uptime: number | null }> | null }
+// How busy a server usually is, learnt as it goes; and whether it is far above that now.
+type Usual = Readonly<{ mean: number; n: number; isHigh: boolean; at: number }>
+// Half an hour of measures before anything counts as unusual; after that, about the last hour weighs most.
+const LEARN = 120
+const WEIGH = 240
+type Seen = { isLost: boolean; days: number | null; disk: number; memory: number; cpu: Usual; boxes: Map<string, { isRunning: boolean; isUnhealthy: boolean; uptime: number | null; id: string }> | null }
 
 export function readEvents(text: string | null, now: number): Event[] {
   try {
@@ -39,12 +46,31 @@ export function createJournal(saved: Event[]) {
   let incidents: Map<number, string> | null = null
   const add = (out: Event[], at: number, level: Level, host: string, box: string, text: string, incident: number | null = null) => out.push({ at, level, host, box, text, incident })
 
+  // Busy is no news for a server that always is: only far above its usual, for a whole minute.
+  function seeCpu(out: Event[], host: string, s: Stats, u: Usual, now: number, at: number): Usual {
+    const cpu = s.cpu!
+    if (u.isHigh) {
+      if (cpu >= u.mean + 15) return { ...u, at }
+      add(out, now, 'good', host, '', `CPU 回到 ${Math.round(cpu)}%`)
+      return { ...u, isHigh: false, at }
+    }
+    const last = s.cpuTrend.slice(-4)
+    if (u.n >= LEARN && last.length === 4 && last.every(x => x >= Math.max(50, u.mean + 30))) {
+      add(out, now, 'warn', host, '', `CPU 异常偏高 ${Math.round(cpu)}%，平时约 ${Math.round(u.mean)}%`)
+      return { ...u, isHigh: true, at }
+    }
+    const n = u.n + 1
+    return { mean: u.mean + (cpu - u.mean) / Math.min(n, WEIGH), n, isHigh: false, at }
+  }
+
   function seeMachine(out: Event[], m: Machine, now: number) {
     const was = machines.get(m.host)
     const s = m.isUp ? m.stats : null
-    const boxes = s ? new Map(s.containers.map(c => [c.name, { isRunning: c.isRunning, isUnhealthy: c.isUnhealthy, uptime: uptimeOf(c.status) }])) : null
+    const boxes = s ? new Map(s.containers.map(c => [c.name, { isRunning: c.isRunning, isUnhealthy: c.isUnhealthy, uptime: uptimeOf(c.status), id: c.id }])) : null
     const days = m.forecast?.state === 'filling' ? m.forecast.days : m.forecast ? Infinity : null
-    machines.set(m.host, { isLost: m.isLost, days: days ?? was?.days ?? null, disk: s?.disk ?? was?.disk ?? 0, memory: s?.memory ?? was?.memory ?? 0, boxes: boxes ?? was?.boxes ?? null })
+    const usual = was?.cpu ?? { mean: 0, n: 0, isHigh: false, at: 0 }
+    const cpu = s && s.cpu !== null && m.statsAt !== usual.at ? seeCpu(out, m.host, s, usual, now, m.statsAt) : usual
+    machines.set(m.host, { isLost: m.isLost, days: days ?? was?.days ?? null, disk: s?.disk ?? was?.disk ?? 0, memory: s?.memory ?? was?.memory ?? 0, cpu, boxes: boxes ?? was?.boxes ?? null })
     if (!was) {
       if (m.isLost) add(out, now, 'bad', m.host, '', '连不上')
       return
@@ -72,6 +98,8 @@ export function createJournal(saved: Event[]) {
       const code = exitOf(c.status)
       const isNormal = code === null || code === '0' || code === '143'
       if (!before) add(out, now, c.isUnhealthy && c.isRunning ? 'bad' : !c.isRunning && !isNormal ? 'bad' : 'info', m.host, c.name, c.isUnhealthy && c.isRunning ? '新出现，不健康' : !c.isRunning && !isNormal ? `新出现，已退出，退出码 ${code}` : '新出现')
+      // Removed and made again under its name, as a release does: not a crash, and its stop and start are part of it.
+      else if (before.id && c.id && before.id !== c.id) add(out, now, 'info', m.host, c.name, c.isRunning ? '重新部署了' : '重新创建了，还没启动')
       else if (before.isRunning && !c.isRunning) {
         add(out, now, isNormal ? 'info' : 'bad', m.host, c.name, code ? `停止了，退出码 ${code}` : '停止了')
       } else if (!before.isRunning && c.isRunning) add(out, now, 'good', m.host, c.name, '启动了')
@@ -83,11 +111,14 @@ export function createJournal(saved: Event[]) {
   }
 
   // Where an error stands, in a word; a change of that word is news.
-  const stageOf = (i: Incident) => i.undo?.state === 'merged' ? 'undone' : i.pr?.state === 'merged' ? 'merged' : i.pr?.state === 'closed' ? 'closed'
-    : i.status === 'failed' || i.status === 'analysed' ? i.status : i.verdict ? i.verdict.size : i.pr ? 'pr' : i.status === 'pushed' ? 'pushed' : 'found'
+  const stageOf = (i: Incident) => i.isIgnored ? 'ignored' : i.undo?.state === 'merged' ? 'undone'
+    : i.pr?.state === 'merged' ? (i.deploy?.state === 'verified' ? 'verified' : i.deploy?.state === 'deployed' ? 'deployed' : i.isAutoMerged ? 'automerged' : 'merged') : i.pr?.state === 'closed' ? 'closed'
+    : i.status === 'failed' || i.status === 'analysed' ? i.status : i.autoAt !== null || (i.isAutoMerged && i.pr?.state === 'open') ? 'auto' : i.verdict ? i.verdict.size : i.pr ? 'pr' : i.status === 'pushed' ? 'pushed'
+    : i.deploy?.state === 'regressed' ? 'regressed' : 'found'
   const SAYS: Record<string, [Level, string]> = {
     found: ['bad', '出现异常'], pushed: ['info', '已修好，分支已推送'], pr: ['info', '已修好，开了 PR，等 CI'], small: ['good', '小问题，可以合并'], big: ['warn', '修好了，等你看看'],
-    failed: ['bad', '没修好，要你处理'], analysed: ['warn', '分析完了，看建议'], merged: ['good', '已合并'], closed: ['info', '不要了，PR 已关闭'], undone: ['info', '合并已撤销'],
+    failed: ['bad', '没修好，要你处理'], analysed: ['warn', '分析完了，看建议'], merged: ['good', '已合并'], automerged: ['good', '已自动合并'], auto: ['info', '小问题，10 分钟后自动合并'], deployed: ['info', '新版本已上线，观察一小时'],
+    verified: ['good', '上线一小时没再出现，修好了'], regressed: ['bad', '上线后又出现了，重新修复'], closed: ['info', '不要了，PR 已关闭'], undone: ['info', '合并已撤销'], ignored: ['info', '设为不用管'],
   }
 
   function seeIncidents(out: Event[], all: readonly Incident[], now: number) {
@@ -100,7 +131,8 @@ export function createJournal(saved: Event[]) {
       if (was.get(i.id) === stage) continue
       const [host = '', box = ''] = (i.places[0] ?? '').split('/')
       const [level, says] = SAYS[stage]!
-      add(out, now, level, host, box, `${titleOf(i)}：${says}${i.pr && (stage === 'pr' || stage === 'merged') ? ` #${i.pr.number}` : ''}`, i.id)
+      const cause = stage === 'found' ? sayCause(i, events) : ''
+      add(out, now, level, host, box, `${titleOf(i)}：${says}${cause ? `，${cause}` : ''}${i.pr && (stage === 'pr' || stage === 'merged' || stage === 'automerged') ? ` #${i.pr.number}` : ''}`, i.id)
     }
   }
 
@@ -127,17 +159,25 @@ const told = new Map<string, { at: number; level: Level }>()
 // thing, however often it happens; and the same notification turns to good news when it mends.
 // Under what name it is said, or null for nothing to say.
 export function aloud(e: Event, now: number, told: Map<string, { at: number; level: Level }>): string | null {
-  const key = e.incident !== null ? `incident-${e.incident}` : e.box ? `${e.host}/${e.box}` : e.text.startsWith('磁盘') || e.text.startsWith('内存') ? `${e.host}-${e.text.slice(0, 2)}` : e.host
+  // A new error is news about its container: the stop that comes with it, or the next error there, is not said again.
+  const isFound = e.incident !== null && e.text.includes('：出现异常')
+  const key = e.incident !== null && !isFound ? `incident-${e.incident}` : e.box ? `${e.host}/${e.box}` : /^(磁盘|内存|CPU)/.test(e.text) ? `${e.host}-${e.text.slice(0, 2)}` : e.host
+  // A disk full in a week is for the daily note, not for now.
+  const isLater = e.level === 'warn' && e.text.startsWith('磁盘按现在的速度')
   const last = told.get(key)
   const isMend = e.level === 'good' && last !== undefined && last.level !== 'good'
-  const isNews = e.level === 'bad' || (e.level === 'warn' && e.incident === null) || (e.incident !== null && /可以合并|等你看看|要你处理|看建议/.test(e.text))
-  if (!isMend && (!isNews || (last && last.level !== 'good' && now - last.at < QUIET_MS))) return null
+  const isNews = e.level === 'bad' || (e.level === 'warn' && e.incident === null) || (e.incident !== null && /可以合并|等你看看|要你处理|看建议|自动合并|又出现了/.test(e.text))
+  if (!isMend && (!isNews || isLater || (last && last.level !== 'good' && now - last.at < QUIET_MS))) return null
   told.set(key, { at: now, level: e.level })
   return key
 }
 
-export async function tellAloud($: EngineInterface, fresh: readonly Event[], now: number) {
+export const isMuted = (e: Event, muted: readonly string[]) => e.box !== '' && muted.includes(`${e.host}/${e.box}`)
+
+// `muted`: containers ("host/name") the person asked not to hear about.
+export async function tellAloud($: EngineInterface, fresh: readonly Event[], now: number, muted: readonly string[] = []) {
   for (const e of fresh) {
+    if (isMuted(e, muted)) continue
     const key = aloud(e, now, told)
     if (!key) continue
     const where = e.box ? `${e.host} · ${e.box}` : e.host

@@ -49,8 +49,13 @@ type Options = {
   df?: string
   // What `docker logs` gives over ssh, and how that ends.
   logs?: readonly [string, number]
-  // What a server answers when asked whether it can be looked at, and how that ends.
-  reach?: Record<string, readonly [string, number]>
+  // What a server answers when asked whether it can be looked at, how that ends, and what ssh said.
+  reach?: Record<string, readonly [string, number, string?]>
+  // What a server says it runs, as the discovery script prints it; and the clones `find` finds on this Mac.
+  discover?: string
+  clones?: string
+  // GitHub projects the person cannot push to.
+  upstream?: string[]
   // Another window listens: for good, or until this one asks to.
   isLocked?: boolean | 'until asked'
   hasCi?: boolean
@@ -102,20 +107,22 @@ export function world(on: On, o: Options = {}) {
     return { value: undefined }
   })
   on('process.run', (_$, e) => {
-    const done = (stdout = '', exitCode = 0) => ({ value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
+    const done = (stdout = '', exitCode = 0, stderr = '') => ({ value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } })
     const a = e.argv
     if (a[0] === 'mv') {
       files.set(a[3]!, files.get(a[2]!)!)
       files.delete(a[2]!)
     }
+    if (a[0] === 'find') return done(o.clones ?? '')
     if (a[0] === 'ssh') {
-      if (e.init?.stdin?.startsWith('uname')) return done(...(o.reach?.[a.at(-2)!] ?? ['Linux\ndocker\n', 0]))
-      if (e.init?.stdin?.startsWith('docker system df')) return done(o.df ?? '')
-      if (e.init?.stdin?.startsWith('docker restart')) {
+      if (e.init?.stdin?.includes('org.opencontainers.image.source')) return done(o.discover ?? '')
+      if (e.init?.stdin?.includes('uname')) return done(...(o.reach?.[a.at(-2)!] ?? ['Linux\ndocker\n', 0]))
+      if (e.init?.stdin?.includes('docker system df')) return done(o.df ?? '')
+      if (e.init?.stdin?.includes('docker restart')) {
         seen.restarts.push(e.init.stdin)
-        return done(...(o.restart ?? [`${e.init.stdin.split(' ')[4]}\n`, 0]))
+        return done(...(o.restart ?? [`${/docker restart -t 10 (\S+)/.exec(e.init.stdin)![1]}\n`, 0]))
       }
-      if (e.init?.stdin?.startsWith('docker logs')) {
+      if (e.init?.stdin?.includes('docker logs')) {
         seen.logs.push(e.init.stdin)
         return done(...(o.logs ?? ['', 0]))
       }
@@ -145,6 +152,7 @@ export function world(on: On, o: Options = {}) {
       const asked = seen.gh.filter(g => g.argv[2] === 'view' && g.argv[3] === a[3]).length
       seen.gh.push({ argv: a, body: e.init?.stdin ?? '' })
       if (o.fails?.(a)) return done('', 1)
+      if (what === 'api' && a.includes('.permissions.push')) return done(String(!(o.upstream ?? []).includes(a[2]!.slice(6))))
       if (what === 'create') return done('https://github.com/me/shop/pull/7\n')
       if (what === 'revert') return done('https://github.com/me/shop/pull/9\n')
       if (what === 'repo') return done('SQUASH\n')
@@ -156,7 +164,7 @@ export function world(on: On, o: Options = {}) {
         const answers = undoing ? [{ ...OPEN, headRefOid: 'beef' }] : o.github ?? [OPEN]
         const answer = { ...answers[Math.min(asked, answers.length - 1)]! } as Record<string, unknown>
         if (!o.github) answer.headRefOid = undoing ? 'beef' : head()
-        return done(JSON.stringify({ ...answer, ...(ended.has(a[3]!) ? { state: ended.get(a[3]!) } : {}) }))
+        return done(JSON.stringify({ ...answer, ...(ended.has(a[3]!) ? { state: ended.get(a[3]!), mergeCommit: { oid: 'c0ffee'.padEnd(40, '0') } } : {}) }))
       }
       return done()
     }

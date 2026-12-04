@@ -103,3 +103,15 @@ export async function askAll($: EngineInterface, book: Book, busy: ReadonlyMap<n
   }
   return judged
 }
+
+// The opened incident's change, fetched once per commit. One that failed is not kept: a later look tries again.
+const diffs = new Map<string, Diff | string>()
+export const diffOf = (pr: Pr | null | undefined) => (pr ? diffs.get(pr.head) ?? null : null)
+export async function fetchDiff($: EngineInterface, pr: Pr | null | undefined) {
+  if (!pr || diffs.has(pr.head)) return
+  diffs.set(pr.head, '正在读取改动…')
+  const diff = await readDiff($, pr)
+  diffs.set(pr.head, diff)
+  if (typeof diff === 'string') $.clock.after(60_000, () => { diffs.delete(pr.head) })
+  $.ui.invalidate('ui.render')
+}

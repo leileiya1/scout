@@ -2,7 +2,7 @@
 // lists, after five seconds in sight that can be taken back. No command and no tool reaches it, so no model can.
 import type { EngineInterface } from 'claude-code'
 import type { Event } from './events'
-import { sshArgv } from './targets'
+import { SHIM, sshArgv } from './targets'
 
 export type Job = Readonly<{ state: 'waiting' | 'doing' | 'done' | 'failed'; at: number; says: string; isStart: boolean }>
 
@@ -42,7 +42,7 @@ async function run($: EngineInterface, id: string, isStart: boolean) {
   jobs.set(id, { state: 'doing', at: now, says: '', isStart, cancel: () => {} })
   handled.set(id, now + HANDLED_MS)
   $.ui.invalidate('ui.render')
-  const got = await $.process.run(sshArgv(host), { stdin: `docker restart -t 10 ${name} 2>&1 | tail -c 300\n`, timeoutMs: 90_000 }).catch(() => null)
+  const got = await $.process.run(sshArgv(host), { stdin: `${SHIM}docker restart -t 10 ${name} 2>&1 | tail -c 300\n`, timeoutMs: 90_000 }).catch(() => null)
   const isDone = got?.exitCode === 0 && got.stdout.trim() === name
   const why = !got || got.exitCode === 255 ? '连不上服务器' : got.stdout.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 160) || '没有成功'
   const end = await $.clock.now()

@@ -12,6 +12,8 @@ export type Pr = {
   isChanged: boolean
   // The repository has workflows, so checks are due even while none has shown up.
   hasCi: boolean
+  // The commit the merge made on the base branch; absent in records from before it was asked.
+  mergedAs?: string | null
 }
 
 const CATCHES_UP_MS = 60_000
@@ -74,10 +76,10 @@ const BAD = ['FAILURE', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FA
 
 // The pull request as GitHub has it now; null when it cannot be asked.
 export async function readPr($: EngineInterface, pr: Pr): Promise<Pr | null> {
-  const got = await $.process.run(['gh', 'pr', 'view', pr.url, '--json', 'state,mergeable,statusCheckRollup,headRefOid'], { timeoutMs: 60_000 }).catch(() => null)
+  const got = await $.process.run(['gh', 'pr', 'view', pr.url, '--json', 'state,mergeable,statusCheckRollup,headRefOid,mergeCommit'], { timeoutMs: 60_000 }).catch(() => null)
   if (got?.exitCode !== 0) return null
   try {
-    const { state, mergeable, statusCheckRollup: checks, headRefOid } = JSON.parse(got.stdout)
+    const { state, mergeable, statusCheckRollup: checks, headRefOid, mergeCommit } = JSON.parse(got.stdout)
     const isPending = checks.some((c: any) => (c.status ? c.status !== 'COMPLETED' : c.state === 'PENDING' || c.state === 'EXPECTED'))
     const age = (await $.clock.now()) - pr.openedAt
     const isYoung = age < CI_APPEARS_MS[pr.hasCi ? 'due' : 'unknown']
@@ -89,6 +91,7 @@ export async function readPr($: EngineInterface, pr: Pr): Promise<Pr | null> {
       checks: checks.some((c: any) => BAD.includes(c.conclusion || c.state)) ? 'fail' : isPending ? 'pending' : checks.length > 0 ? 'pass' : isYoung ? 'pending' : 'none',
       isMergeable: mergeable === 'MERGEABLE' ? true : mergeable === 'CONFLICTING' ? false : null,
       isChanged: headRefOid !== pr.head,
+      mergedAs: typeof mergeCommit?.oid === 'string' && /^[0-9a-f]{40}$/.test(mergeCommit.oid) ? mergeCommit.oid : null,
     }
   } catch {
     return null
