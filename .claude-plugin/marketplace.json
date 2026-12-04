@@ -1,0 +1,14 @@
+{
+  "name": "scout",
+  "owner": {
+    "name": "leilei sapiece"
+  },
+  "description": "Scout: server watching and error fixing with Claude.",
+  "plugins": [
+    {
+      "name": "aiops-watch",
+      "source": "./",
+      "description": "Scout: watches your Linux servers over SSH and has Claude fix the errors it finds, with a test, a second review and a pull request you decide on."
+    }
+  ]
+}

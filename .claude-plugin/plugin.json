@@ -1,0 +1,19 @@
+{
+  "name": "aiops-watch",
+  "version": "0.2.0",
+  "description": "Scout: watches your Linux servers over SSH and has Claude fix the errors it finds, with a test, a second review and a pull request you decide on. English and Chinese.",
+  "author": {
+    "name": "leilei sapiece"
+  },
+  "license": "Apache-2.0",
+  "keywords": [
+    "ops",
+    "monitoring",
+    "ssh",
+    "docker",
+    "auto-fix",
+    "pull-request"
+  ],
+  "homepage": "https://github.com/leileiya1/scout",
+  "repository": "https://github.com/leileiya1/scout"
+}

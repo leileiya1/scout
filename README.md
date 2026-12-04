@@ -1,0 +1,99 @@
+# Scout
+
+Scout watches your Linux servers over SSH and, when a service throws an error, has Claude fix the code: a failing test first, then the fix, your tests, a second Claude's review, and a pull request. You decide what gets merged. Nothing is installed on the servers, and Scout never changes them, except for a container restart you press yourself.
+
+中文说明：[README.zh-CN.md](README.zh-CN.md). The panel is in English by default; switch to Chinese in Settings or on the welcome page.
+
+> The plugin is named `aiops-watch`; the panel and the command are called Scout.
+
+## What you need
+
+- macOS with Claude Code (the desktop app shows the panel; the terminal shows a text version).
+- Servers in your `~/.ssh/config` that you can reach with your key, no password. Linux; Docker or Podman for containers.
+- For fixes: a local clone of each service's code with an `origin` remote you can push to. For pull requests: a GitHub repository and the `gh` CLI, logged in.
+
+## Install
+
+```
+/plugin install aiops-watch --marketplace leileiya1/scout
+```
+
+Then open the panel with `/scout panel`, or it opens by itself in the desktop app.
+
+## Getting started
+
+1. The welcome page lists the servers in your SSH config. Press **Connect** on one. Scout reconnects by itself from then on.
+2. Scout looks at what the server runs and lists the containers and services built from GitHub projects you can push to. It finds their code on your Mac (or downloads it with `gh repo clone`). Press **Turn on**, and their errors get fixed.
+3. You can also open any container, type its code folder, and optionally ` -- <test command>`.
+
+When a connection fails, Scout says why in plain words: host key not trusted yet, host key changed, key refused, unknown host, refused, or timed out.
+
+## What it does
+
+**Watching.** CPU, memory and disk of each server, every container's state and use, systemd services and log files you add. Disk use is forecast ("full in about 9 days"). CPU is compared with each server's own usual level, so a busy server is not an alarm.
+
+**Finding errors.** Stack traces from Python, Node.js, Java (and Kotlin, Scala) and Go, at the first frame in your own code, and for Java in the root cause; crashes and out-of-memory exits. The same error is one problem however often or wherever it happens, with its count and hourly trend. If it began right after a container was redeployed, Scout says so: "Began 3 minutes after web was redeployed at 14:02 (version abc1234)".
+
+**Fixing.** A background Claude works on a temporary clone in a sandbox, with no network and no access to your credentials. It can write only in that clone, in a cache folder beside it, and in new folders made by `mktemp`. It writes a test that fails, fixes the code, and Scout runs your tests again. A second Claude reviews the change. Scout pushes a `fix/` branch and opens a PR; it never pushes to `main` and never force-pushes. At most 15 minutes and $2 per fix, and 5 fixes an hour by default.
+
+**Deciding.** Each fix is judged small or big by fixed rules: few lines, no login, payment, schema, dependency or deployment files, a test that proves it, a clean review, green CI. The panel shows why, with a confidence label. Merge, send back with a note, drop or undo, with five seconds to change your mind.
+
+**Auto-merge, earned.** Per project, off by default. Once on, a project is first on trial: a week of watching and three of your own merges that held. A fix merged by itself that is later undone, comes back, or is followed by a new error stops auto-merging until you turn it on again.
+
+**After the release.** Scout follows a merged fix to the server (by the image's `org.opencontainers.image.revision` label) and watches for an hour. If the same error comes back it fixes once more. If a new error starts where the fix went out, it points at the fix and offers **Roll back** in one press.
+
+**Asking.** "Ask Claude" about a container's log, or ask a whole server a question ("why is it slow?"). For a server, Claude can only pick from twelve fixed read-only checks (top processes, memory, disk wait, ports, restarts, OOM kills, failed units and the like); you press to run them, see the results with secrets blanked out, and press again to send.
+
+**Less noise.** Notifications only for what needs you, at most every 10 minutes per thing, and "recovered" when it mends. Mute a container from the Activity page, leave an error alone, and get a daily summary at 9 in the morning for what was not worth a notification.
+
+**Anywhere.** A row above the prompt in any Claude session while something waits ("Scout · 2 waiting for you · 1 ready to merge"). On the Claude mobile app, a compact panel with the same buttons.
+
+**On record.** Every change, by you, by Scout or by Claude, is kept for 90 days in Settings → Activity record.
+
+## What leaves your Mac
+
+| Goes to | What |
+|---|---|
+| Claude, for a fix | The error's class, file and line, counts, and how the running version relates to the code. Never log text, error messages, server names or numbers. |
+| Claude, when you press Ask | Container name, image, state and the last log lines, or a server's numbers and check results, with anything that looks like a password, key, token, email or IP blanked out. Never the server's name. You see it before it goes. |
+| GitHub | The branch and the PR: Claude's explanation of the fix and the review, with `@` mentions defused. Commits use your git identity. |
+| Your servers | Read-only commands over your own SSH, plus `docker restart` when you press Restart. |
+
+Everything Scout keeps is in `~/.aiops-watch/`: `config.json` (settings), `state.json` (errors and read positions), `events.json` (the last three days), `audit.json` (the record), `disk.json` (disk history). Log text is never written to disk.
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `/scout panel` | Open the panel |
+| `/scout` | Status in words |
+| `/scout add <server> <container \| service:unit \| file:/path> <code folder> [root=/app] [-- test command]` | Watch and fix one more thing |
+| `/scout remove <server> <container>` | Stop fixing it |
+| `/scout check` | Check every server and code folder again |
+| `/scout pause` / `resume` | Stop and resume watching and new fixes |
+| `/scout retry <number>` | Fix an error again |
+
+Merging, closing, undoing and restarting have no command: only a press in the panel does them.
+
+## Limits
+
+- The temporary clone has no network, so tests must run with what is already installed on your Mac.
+- A service that slows down or returns errors without printing a stack trace is not caught as a code error (ask the server instead).
+- With your Mac asleep or Claude closed, nothing happens; errors from the time away are read on the next start (up to a day back).
+- Your project's dependencies are not copied into the temporary clone. Go and Maven (3.9 or later) use what is already in their caches on your Mac; a Node.js project whose tests need `node_modules` cannot be verified yet, and its fix is not pushed.
+- Errors are read from a trace on lines of its own. A trace inside one line of JSON, or in a format of a framework's own (Gin's recovery log, for one), is not recognised.
+
+## Uninstall
+
+```
+/plugin uninstall aiops-watch
+```
+
+Your settings and records stay in `~/.aiops-watch/` until you delete that folder.
+
+## Development
+
+```
+claude plugin test .
+claude plugin validate .
+```
