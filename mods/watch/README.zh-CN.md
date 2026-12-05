@@ -6,11 +6,11 @@
 
 在 Mac 上用 SSH 长连接跟随多台服务器的容器（Docker，或没有 Docker 时的 Podman）、systemd 服务和日志文件。发现异常后，在后台另起一个 Claude 修代码，Mod 自己重跑测试，再请另一个 Claude 审查，然后推送 `fix/` 分支并开 PR。服务器上不装东西；除了你在面板里点的“重启”，不做任何修改；你的对话和代码目录不会被占用。
 
-> 状态（2026-12-04）：监听、补漏、后台修复和各类故障在真实 Linux 服务器上用测试容器跑通；PR、审查、CI、大小判断、自动合并和上线确认在真实 GitHub 测试仓库上跑通。还没有接过真实业务项目。自动合并默认关闭，按项目在面板里打开；没开的项目，合并由你在面板里点。
+> 状态（2026-12-05）：监听、补漏、后台修复和各类故障在真实 Linux 服务器上用测试容器跑通，包括 Python、Node.js、Java 和 Go 的小型 HTTP 服务；PR、审查、CI、大小判断、自动合并和上线确认在真实 GitHub 测试仓库上跑通。还没有接过真实业务项目。自动合并默认关闭，按项目在面板里打开；没开的项目，合并由你在面板里点。
 
 ## 使用
 
-安装：`sh scripts/install-scout.sh`。它跑完测试后把代码复制到 `~/.claude/scout`，并装成当前用户的常驻插件，以后新开的 Claude 会话都会加载；改了代码再跑一次就是更新。只想临时试用：`claude --plugin-dir <本仓库>/mods/watch`。
+安装：`/plugin install aiops-watch --marketplace leileiya1/scout`，以后新开的 Claude 会话都会加载。只想临时试用：`claude --plugin-dir <本仓库>`。
 
 第一次打开面板是一页介绍，下面直接列出你的服务器，点“连接”就开始；以后可以在设置里点“看看”再看一次。面板里的时间，一小时内写成“刚刚”“N 分钟前”。
 
@@ -137,7 +137,7 @@
 
 ## 安全
 
-- 后台 Claude 只能改一份临时克隆里的文件，运行在沙箱里：不能联网，不能写别处，读不了 `~/.ssh` 等凭据目录，也碰不到 git。
+- 后台 Claude 只能改一份临时克隆里的文件，运行在沙箱里：不能联网，读不了 `~/.ssh` 等凭据目录，也碰不到 git；除了克隆本身，只能写旁边一个专用的缓存目录，以及 `mktemp` 新建的临时目录。Mod 自己重跑测试时，只用已提交的代码、从你的代码目录重新复制的依赖和一份清空的缓存，后台 Claude 留下的东西影响不到结果；这时只能和本机通信，不能联网。你自己的 `node_modules` 只读，从不改动，也不会被提交。
 - 提交和推送由 Mod 执行，只推新的 `fix/` 分支，从不推 `main`，从不强推。改到 `.github/`、`.claude/` 等文件时不推送。
 - 交给 Claude 的只有异常类型、文件行号、退出码、次数和线上版本的比较结果。报错信息、日志原文、服务器名和各项状态数字都不传。例外只有“问 Claude”：你点了发送，才把遮过的日志发出去。
 - 每次修复最多 15 分钟、2 美元。
@@ -148,28 +148,16 @@
 
 ## 限制
 
-- 认得 Python、Node.js、Java（以及 Kotlin、Scala 等 JVM 语言）和 Go 的报错堆栈。Java 的文件位置按包名推出来，例如 `com/acme/shop/Cart.java`，修复时由 Claude 在仓库里找到对应文件。
-- 临时克隆里没有安装依赖，也不能联网安装。测试依赖第三方包时，要保证本机的测试命令能直接用到它们。
+- 认得 Python、Node.js、Java（以及 Kotlin、Scala 等 JVM 语言）和 Go 的报错堆栈，Java 取最里层的 `Caused by`。堆栈要各占一行：整段塞进一行 JSON 的，或框架自己改过格式的（例如 Gin 的 recovery 日志），认不出来。
+- 依赖来自你的 Mac，不联网安装。Node.js 项目（包括 monorepo）会复制你代码目录里的 `node_modules`，所以要先在那里装好，并和 `main` 保持一致；Go 和 Maven（3.9 以上）用本机缓存。Yarn PnP 和项目里的 Python 虚拟环境不会带过去。
+- 测试能访问本机自己开的端口，不能访问外网：自己起服务的接口测试没问题，要连远程数据库或接口的不行。
+- 测试命令用的是 Claude 的 `PATH`。里面没有 `npm` 或 `node` 时，写在命令里：`PATH=/opt/homebrew/opt/node@24/bin:$PATH npm test`。
 - Mac 休眠或 Claude 没开时不会实时处理，打开后补上。
 - 服务变慢、卡死，或返回错误但不打堆栈时，发现不了。
 
-## 测试
+## 开发
 
-```bash
-claude plugin test mods/watch
-# 下面两条会调用模型，目录必须不存在；记录写在这个目录里，不动 ~/.aiops-watch
-python3 tests/watch/e2e.py /tmp/aiops-demo
-# 在服务器上创建并删除 aiops-demo-a、aiops-demo-b 两个容器，需要已有 python:3.12-slim 镜像
-python3 tests/watch/e2e.py /tmp/aiops-real web-1 server-10-70
-# 在一个专用的 GitHub 测试仓库里开两个 PR，不合并
-python3 tests/watch/e2e.py /tmp/aiops-github --github <owner>/<test-repo>
-# 各种故障各来一遍：在服务器上建 6 个 scn-* 临时容器，代码推到本地仓库，不开 PR；跑完删掉，再出报告
-python3 tests/watch/scenarios.py /tmp/aiops-scn web-1
-bun tests/watch/scenarios-report.ts /tmp/aiops-scn
-# 自动合并和上线确认：会真的合并再撤销
-bun tests/watch/autopilot.ts /tmp/aiops-auto <owner>/<test-repo>
-# 在你正在用的 Scout 上演示：建 3 个 scn-* 临时容器、开自动合并、重新部署、再让同一行复发；结束后删容器、还原配置
-python3 tests/watch/demo_live.py web-1 <owner>/<test-repo>
-# 打回重改、合并和撤销：会真的合并再撤销，主分支会多几个提交
-bun tests/watch/github.ts /tmp/aiops-actions <owner>/<test-repo>
+```
+claude plugin test .
+claude plugin validate .
 ```

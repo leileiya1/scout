@@ -1,0 +1,6 @@
+{
+  "name": "@shop/api", "version": "1.0.0", "private": true, "type": "module",
+  "scripts": { "test": "vitest run" },
+  "dependencies": { "@shop/pricing": "workspace:*" },
+  "devDependencies": { "vitest": "^3.2.0" }
+}

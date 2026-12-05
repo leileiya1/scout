@@ -19,6 +19,7 @@ const sh = async (argv: string[], cwd?: string) => {
 const sleep = (ms: number) => new Promise(done => setTimeout(done, ms))
 const $: any = {
   clock: { now: async () => Date.now(), sleep, after: (ms: number, f: () => void) => { const t = setTimeout(f, ms); return { cancel: () => clearTimeout(t) } } },
+  fs: { write: async (path: string, text: string) => void (await Bun.write(path, text)) },
   env: { get: async (name: string) => process.env[name] },
   process: {
     run: async (argv: string[], init: any = {}) => {

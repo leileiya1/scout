@@ -1,6 +1,6 @@
 // English unless the person chooses Chinese; the choice is theirs from the first screen and from the settings.
 import { expect, test } from 'claude-code/testing'
-import { begin, configText, HOME, world } from './world'
+import { begin, configText, hello, HOME, log, target, trace, world } from './world'
 
 const pane = () => ({
   surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch',
@@ -39,3 +39,16 @@ test('the language is a setting like the others, and the panel follows it at onc
   expect((await $.command.run({ command: 'scout', args: 'pause', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })).text).toContain('已暂停')
   await ui.unmount()
 })
+
+for (const [lang, name] of [['en', 'English'], ['zh', 'Simplified Chinese']] as const) {
+  test(`Claude is told to write the fix and the review in the person's language: ${name}`, async ($, on) => {
+    const w = world(on, { files: { [`${HOME}/config.json`]: configText([target({ test: 't' })], { lang }) }, ssh: { 'web-1': [[hello() + log(1, trace(5))]] } })
+    await $.session.start(begin)
+    await w.clock.advance(60_000)
+    expect(w.claude).toHaveLength(2)
+    for (const c of w.claude) {
+      expect(c.input).toContain(`in ${name}`)
+      expect(c.input.split('<diff>')[0]).not.toMatch(/[\u4e00-\u9fff]/)
+    }
+  })
+}

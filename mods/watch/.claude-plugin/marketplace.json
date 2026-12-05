@@ -1,7 +1,7 @@
 {
   "name": "scout",
   "owner": {
-    "name": "AI Ops Mod project"
+    "name": "leilei sapiece"
   },
   "description": "Scout: server watching and error fixing with Claude.",
   "plugins": [

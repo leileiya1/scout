@@ -1,0 +1,1 @@
+{ "name": "shop-pnpm", "private": true, "scripts": { "test": "pnpm -r test" } }

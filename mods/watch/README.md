@@ -15,7 +15,7 @@ Scout watches your Linux servers over SSH and, when a service throws an error, h
 ## Install
 
 ```
-/plugin install aiops-watch --marketplace <owner>/<repo>
+/plugin install aiops-watch --marketplace leileiya1/scout
 ```
 
 Then open the panel with `/scout panel`, or it opens by itself in the desktop app.
@@ -32,9 +32,9 @@ When a connection fails, Scout says why in plain words: host key not trusted yet
 
 **Watching.** CPU, memory and disk of each server, every container's state and use, systemd services and log files you add. Disk use is forecast ("full in about 9 days"). CPU is compared with each server's own usual level, so a busy server is not an alarm.
 
-**Finding errors.** Stack traces from Python, Node.js, Java (and Kotlin, Scala) and Go, at the first frame in your own code; crashes and out-of-memory exits. The same error is one problem however often or wherever it happens, with its count and hourly trend. If it began right after a container was redeployed, Scout says so: "Began 3 minutes after web was redeployed at 14:02 (version abc1234)".
+**Finding errors.** Stack traces from Python, Node.js, Java (and Kotlin, Scala) and Go, at the first frame in your own code, and for Java in the root cause; crashes and out-of-memory exits. The same error is one problem however often or wherever it happens, with its count and hourly trend. If it began right after a container was redeployed, Scout says so: "Began 3 minutes after web was redeployed at 14:02 (version abc1234)".
 
-**Fixing.** A background Claude works on a temporary clone in a sandbox, with no network and no access to your credentials. It writes a test that fails, fixes the code, and Scout runs your tests again. A second Claude reviews the change. Scout pushes a `fix/` branch and opens a PR; it never pushes to `main` and never force-pushes. At most 15 minutes and $2 per fix, and 5 fixes an hour by default.
+**Fixing.** A background Claude works on a temporary clone in a sandbox, with no network and no access to your credentials. It can write only in that clone, in a cache folder beside it, and in new folders made by `mktemp`. It writes a test that fails, fixes the code, and Scout runs your tests again. A second Claude reviews the change. Scout pushes a `fix/` branch and opens a PR; it never pushes to `main` and never force-pushes. At most 15 minutes and $2 per fix, and 5 fixes an hour by default.
 
 **Deciding.** Each fix is judged small or big by fixed rules: few lines, no login, payment, schema, dependency or deployment files, a test that proves it, a clean review, green CI. The panel shows why, with a confidence label. Merge, send back with a note, drop or undo, with five seconds to change your mind.
 
@@ -77,10 +77,12 @@ Merging, closing, undoing and restarting have no command: only a press in the pa
 
 ## Limits
 
-- The temporary clone has no network, so tests must run with what is already installed on your Mac.
+- The tests have no network beyond your Mac talking to itself, which is enough for a test that starts its own server, but not for one that needs a remote database or API.
 - A service that slows down or returns errors without printing a stack trace is not caught as a code error (ask the server instead).
 - With your Mac asleep or Claude closed, nothing happens; errors from the time away are read on the next start (up to a day back).
-- Java files are located by package (`com/acme/shop/Cart.java`); Claude finds the actual file in the repository.
+- Dependencies come from your Mac, not from the network. Node.js projects, workspaces included, get a copy of the `node_modules` in your code folder, so install there first and keep it in step with `main`; Go and Maven (3.9 or later) use their caches. Yarn Plug'n'Play and Python virtual environments inside the project are not brought along.
+- The test command runs with Claude's own `PATH`. If `npm` or `node` is not on it, name it in the command: `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm test`.
+- Errors are read from a trace on lines of its own. A trace inside one line of JSON, or in a format of a framework's own (Gin's recovery log, for one), is not recognised.
 
 ## Uninstall
 

@@ -13,6 +13,8 @@ const FRAME = /^\s+File "([^"]{1,300})", line (\d{1,7})(?:, in |$)/
 // `docker logs --follow` ends when the container stops; this line then says how it stopped.
 const EXIT = /^!(?:exited|restarting|dead) (\d{1,3}) (true|false) (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)/
 const ASKED_TO_STOP = [0, 130, 143]
+// What Python, Node.js and Java end with after an error nobody caught, and Go after a panic.
+const UNCAUGHT = [1, 2]
 const ERROR = /^([A-Za-z_][A-Za-z0-9_.]{0,80})(?::|$)/
 
 // `since` only moves past a traceback once it is complete, so one cut by a disconnect is read again.
@@ -25,6 +27,7 @@ export function createReader(root: string, from: Cursor | undefined) {
   let last = since
   let open = false
   let isExplained = false
+  let foundAt = 0
   let frame: { file: string; line: number } | null = null
   const stacks = createStacks(root)
   return {
@@ -44,13 +47,19 @@ export function createReader(root: string, from: Cursor | undefined) {
       if (raw.startsWith('!')) {
         state = raw.startsWith('!gone') ? 'gone' : raw.startsWith('!running') ? 'running' : 'stopped'
         open = false
+        if (stacks.isOpen()) since = last
+        const broke = stacks.end()
         const exit = EXIT.exec(raw)
-        if (!exit) return null
-        const [code, isOutOfMemory, at] = [Number(exit[1]), exit[2] === 'true', exit[3]!]
-        if (at <= stoppedAt) return null
-        stoppedAt = at
-        // A traceback as the last words is the cause, and was reported already.
-        if (isExplained || (ASKED_TO_STOP.includes(code) && !isOutOfMemory)) return null
+        const [code, isOutOfMemory, at] = [Number(exit?.[1]), exit?.[2] === 'true', exit?.[3] ?? '']
+        const isOld = at <= stoppedAt
+        if (!isOld) stoppedAt = at
+        // The trace it was in the middle of is why it stopped.
+        if (broke) return { kind: 'crash', ...broke, commit, at: last }
+        if (isOld) return null
+        // An error as the last words is the cause, and was reported already. Some runtimes say a little more after it, and
+        // then end as they do for an error nobody caught.
+        const isItsEnd = !isOutOfMemory && UNCAUGHT.includes(code) && Math.abs(Date.parse(`${at}Z`) - foundAt) < 3_000
+        if (isExplained || isItsEnd || (ASKED_TO_STOP.includes(code) && !isOutOfMemory)) return null
         return { kind: 'exit', code, isOutOfMemory, commit, at: `${at}Z` }
       }
       const stamp = raw.slice(0, 30)
@@ -78,8 +87,17 @@ export function createReader(root: string, from: Cursor | undefined) {
       }
       // The last words before a stop, if they were a trace: that is the cause, already reported.
       isExplained = found !== null || (isExplained && stacks.isOpen())
+      if (found) foundAt = Date.parse(stamp.slice(0, 23) + 'Z')
       if (!open && !stacks.isOpen()) since = stamp
       return found
+    },
+    // Now and then: a trace that is over is told from one still coming by nothing more having come.
+    beat(): Finding | null {
+      const broke = stacks.beat()
+      if (!broke) return null
+      since = last
+      foundAt = Date.parse(last.slice(0, 23) + 'Z')
+      return { kind: 'crash', ...broke, commit, at: last }
     },
   }
 }

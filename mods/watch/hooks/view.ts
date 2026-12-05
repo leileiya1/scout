@@ -270,7 +270,7 @@ export function headline(v: View): { mark: string; color: string; text: string }
 export function describe(v: View): string {
   if (v.problem || v.machines.length === 0) return v.problem || t(`还没有监听任何容器。用法：${usage()}`, `Nothing is watched yet. Usage: ${usage()}`)
   const lines = [`${headline(v).text} (${v.isLeader ? t('由这个窗口负责监听', 'this window listens') : t('由另一个 Claude 窗口负责监听', 'another Claude window listens')})`]
-  for (const s of v.machines) for (const c of s.boxes) lines.push(`- ${s.host}/${c.name}：${[s.state, c.state].filter(Boolean).join('，')}`)
+  for (const s of v.machines) for (const c of s.boxes) lines.push(`- ${s.host}/${c.name}${t('：', ': ')}${[s.state, c.state].filter(Boolean).join(t('，', ', '))}`)
   const recent = v.incidents.toSorted((x, y) => (x.lastAt < y.lastAt ? 1 : -1)).slice(0, 10)
   if (recent.length > 0) lines.push('', t('最近异常：', 'Recent errors:'))
   for (const i of recent) {

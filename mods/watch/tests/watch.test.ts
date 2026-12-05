@@ -34,7 +34,10 @@ test('the background Claude is sandboxed, cannot ask, and does not listen itself
   expect(sandbox).toMatchObject({ enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false })
   expect(sandbox.network.allowedDomains).toEqual([])
   expect(cwd).toBe(`${HOME}/work/1`)
-  expect(env).toMatchObject({ AIOPS_WATCH_CHILD: '1' })
+  expect(env).toMatchObject({ AIOPS_WATCH_CHILD: '1', GOCACHE: `${HOME}/work/1.tmp/go-build` })
+  // Beyond its clone: its own cache folder, and new folders made by `mktemp`. Nothing else.
+  expect(sandbox.filesystem.allowWrite).toEqual([`${HOME}/work/1.tmp`, '/private/var/folders/3w/x_l7/T/tmp.*'])
+  expect(sandbox.filesystem.denyRead).toContain('~/.ssh')
 })
 
 test('a session that is itself doing a fix starts nothing', async ($, on) => {

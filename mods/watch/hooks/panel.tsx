@@ -179,7 +179,7 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
 
   // A long text shows its first sentence; the rest on a press.
   const Fold = (key: string, text: string, size?: 'footnote') => {
-    const first = /^.{20,}?[。！？]/s.exec(text)?.[0] ?? text
+    const first = /^.{20,}?(?:[。！？]|[.!?](?=\s))/s.exec(text)?.[0] ?? text
     if (first.length >= text.length - 2) return <Text size={size}>{text}</Text>
     const isOpen = v.folds.has(key)
     return (
@@ -253,7 +253,7 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
         {Story(i)}
         {Rollback(i)}
         {i.note !== '' && Fold(`note-${i.id}`, i.note)}
-        {isBig && reasons.length > 0 && <Text size="footnote" color="warning">{reasons.join('；')}</Text>}
+        {isBig && reasons.length > 0 && <Text size="footnote" color="warning">{reasons.join(tr('；', '; '))}</Text>}
         {Checks(i)}
         {Why(i)}
         {Pilot(i)}

@@ -12,7 +12,7 @@ import { discover, foundOf } from './discover'
 import { dropProbe, plan, probesOf, run as runProbe, send as sendProbe } from './probe'
 import { fix } from './fix'
 import { canStartOver, emptyBook, ignore, keepPr, openBook, record, retry, sendBack, standing, startOver, takeNext, sayName, titleOf, type Book, type Incident } from './incidents'
-import { createReader } from './log'
+import { createReader, type Finding } from './log'
 import { machinesOf as xmachinesOf, runningOf } from './machines'
 import { autoMerges, followDeploys } from './autopilot'
 import { cancelRestart, drainNotes, jobOf, restartLater } from './restart'
@@ -106,9 +106,19 @@ async function follow($: EngineInterface, host: string, targets: readonly Target
         const lines = (buffer + text).split('\n')
         buffer = (lines.pop() ?? '').slice(0, MAX_LINE)
         let hasFound = false
+        const take = (target: Target, finding: Finding) => {
+          hasFound = true
+          const { incident, isNew } = record(book, target, finding)
+          if (isNew && finding.at < startedAt) missed++
+          else if (isNew) $.ui.toast(t(`Scout：${incident.places[0]} 出现 ${sayName(incident.name)}，后台处理中`, `Scout: ${sayName(incident.name)} in ${incident.places[0]}, being handled`))
+        }
         for (const line of lines) {
           if (line === '~') {
             me.state = 'up'
+            for (const target of targets) {
+              const finding = me.readers.get(idOf(target))!.beat()
+              if (finding) take(target, finding)
+            }
             // By the second one the backlog of a break has been read.
             if (++beats === 2 && missed > 0) {
               $.ui.toast(t(`Scout：你不在时出了 ${missed} 个新异常，正在处理`, `Scout: ${missed} new error${missed === 1 ? '' : 's'} while you were away, being handled`))
@@ -124,11 +134,7 @@ async function follow($: EngineInterface, host: string, targets: readonly Target
           const space = line.indexOf(' ')
           const target = targets.find(t => t.container === line.slice(0, space))
           const finding = target && me.readers.get(idOf(target))!.read(line.slice(space + 1, MAX_LINE))
-          if (!finding) continue
-          hasFound = true
-          const { incident, isNew } = record(book, target, finding)
-          if (isNew && finding.at < startedAt) missed++
-          else if (isNew) $.ui.toast(t(`Scout：${incident.places[0]} 出现 ${sayName(incident.name)}，后台处理中`, `Scout: ${sayName(incident.name)} in ${incident.places[0]}, being handled`))
+          if (finding) take(target, finding)
         }
         // Reading positions alone are saved by the tick, not for every line of a busy log.
         if (hasFound) {

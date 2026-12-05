@@ -75,7 +75,7 @@ export function drawPhone(ui: Ui, v: View, act: Act): RenderElement {
         <Text dimColor size="caption">{story}</Text>
         {fix?.pr && <Text size="footnote" color="warning">{t(`可能是修复 #${fix.pr.number} 上线引起的`, `Maybe caused by fix #${fix.pr.number} going out`)}</Text>}
         {i.pr?.state === 'open' && i.verdict?.size === 'small' && <Text dimColor size="caption">{t('算小问题：', 'Small because: ')}{whySmall(i).join(' · ')}</Text>}
-        {i.verdict?.size === 'big' && <Text size="caption" color="warning">{i.verdict.reasons.join('；')}</Text>}
+        {i.verdict?.size === 'big' && <Text size="caption" color="warning">{i.verdict.reasons.join(t('；', '; '))}</Text>}
         {v.said.has(i.id) && <Text size="footnote" color="warning">{v.said.get(i.id)}</Text>}
         {Presses(i)}
       </Box>
@@ -91,7 +91,7 @@ export function drawPhone(ui: Ui, v: View, act: Act): RenderElement {
       {g.yours.slice(0, 10).map(Card)}
       {g.working.length > 0 && <Text dimColor size="footnote">{t(`另有 ${g.working.length} 个正在处理`, `${g.working.length} more in progress`)}</Text>}
       {worried.length > 0 && <Text dimColor size="caption" weight="semibold">{t('服务器', 'Servers')}</Text>}
-      {worried.map(w => <Text size="footnote" color="error">{w.machine.host}：{w.says}</Text>)}
+      {worried.map(w => <Text size="footnote" color="error">{w.machine.host}{t('：', ': ')}{w.says}</Text>)}
       {g.yours.length + worried.length === 0 && <Text dimColor size="footnote">{t('没有要你处理的。改动详情和服务器图表在电脑上的面板里看', 'Nothing for you. Changes and server charts are in the panel on your computer')}</Text>}
     </Box>
   )

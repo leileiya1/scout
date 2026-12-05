@@ -89,6 +89,9 @@ if slug:  # commits there may be public: no private address
     for who in ("AUTHOR", "COMMITTER"):
         lab.env |= {f"GIT_{who}_NAME": login, f"GIT_{who}_EMAIL": f"{number}+{login}@users.noreply.github.com"}
 windows = []
+# The words checked below are the Chinese ones; English is the default.
+(demo.root / "aiops").mkdir(exist_ok=True)
+(demo.root / "aiops/config.json").write_text(json.dumps({"lang": "zh", "targets": []}))
 state = lambda: json.loads((demo.root / "aiops/state.json").read_text())
 done = lambda n: len(state()["incidents"]) >= n and state()["incidents"][n - 1]["status"] in ("pushed", "analysed", "failed")
 try:
