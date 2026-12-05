@@ -77,10 +77,11 @@ Merging, closing, undoing and restarting have no command: only a press in the pa
 
 ## Limits
 
-- The temporary clone has no network, so tests must run with what is already installed on your Mac.
+- The tests have no network beyond your Mac talking to itself, which is enough for a test that starts its own server, but not for one that needs a remote database or API.
 - A service that slows down or returns errors without printing a stack trace is not caught as a code error (ask the server instead).
 - With your Mac asleep or Claude closed, nothing happens; errors from the time away are read on the next start (up to a day back).
-- Your project's dependencies are not copied into the temporary clone. Go and Maven (3.9 or later) use what is already in their caches on your Mac; a Node.js project whose tests need `node_modules` cannot be verified yet, and its fix is not pushed.
+- Dependencies come from your Mac, not from the network. Node.js projects, workspaces included, get a copy of the `node_modules` in your code folder, so install there first and keep it in step with `main`; Go and Maven (3.9 or later) use their caches. Yarn Plug'n'Play and Python virtual environments inside the project are not brought along.
+- The test command runs with Claude's own `PATH`. If `npm` or `node` is not on it, name it in the command: `PATH=/opt/homebrew/opt/node@24/bin:$PATH npm test`.
 - Errors are read from a trace on lines of its own. A trace inside one line of JSON, or in a format of a framework's own (Gin's recovery log, for one), is not recognised.
 
 ## Uninstall

@@ -63,6 +63,9 @@ type Options = {
   // Another window listens: for good, or until this one asks to.
   isLocked?: boolean | 'until asked'
   hasCi?: boolean
+  // What the repository tracks, and which folders of packages the person's checkout has.
+  tracked?: readonly string[]
+  installed?: readonly string[]
   isUnchanged?: boolean
   surfaces?: RenderSurface[]
   env?: Record<string, string>
@@ -76,7 +79,7 @@ export function world(on: On, o: Options = {}) {
   const checkedOut = () => seen.git.some(g => g.includes('checkout -q -B'))
   const head = () => ['', 'feedc0de', 'feedc0de2', 'feedc0de3'][commits()]!
   const files = new Map(Object.entries(o.files ?? {}))
-  const seen = { ssh: [] as { host: string; script: string }[], gh: [] as { argv: readonly string[]; body: string }[], sandboxed: [] as (readonly string[])[], claude: [] as { argv: readonly string[]; input: string; cwd?: string; env?: Record<string, string> }[], git: [] as string[], toasts: [] as string[], opened: [] as string[], placed: [] as (string | undefined)[], quiet: [] as string[], redraws: 0, logs: [] as string[], restarts: [] as string[], asked: [] as { model: string; prompt: string; system: string }[], beat: () => {}, later: {} as { answer?: { outcome: string; summary: string; title?: string } }, prompts: 0 }
+  const seen = { ssh: [] as { host: string; script: string }[], gh: [] as { argv: readonly string[]; body: string }[], sandboxed: [] as (readonly string[])[], supplied: [] as { what: string; claudes: number; runs: number }[], claude: [] as { argv: readonly string[]; input: string; cwd?: string; env?: Record<string, string> }[], git: [] as string[], toasts: [] as string[], opened: [] as string[], placed: [] as (string | undefined)[], quiet: [] as string[], redraws: 0, logs: [] as string[], restarts: [] as string[], asked: [] as { model: string; prompt: string; system: string }[], beat: () => {}, later: {} as { answer?: { outcome: string; summary: string; title?: string } }, prompts: 0 }
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
   on('session.surfaces', () => ({ value: o.surfaces ?? [] }))
   on('session.attach', (_$, e) => ({ clientId: e.clientId }))
@@ -142,6 +145,7 @@ export function world(on: On, o: Options = {}) {
       if (o.fails?.(a)) return done('', 1)
       if (a.includes('get-url')) return done(`${o.remote ?? 'https://example.invalid/shop.git'}\n`)
       if (a.includes('rev-parse')) return done(`${a.at(-1) === 'HEAD' && (checkedOut() || commits() > 0) ? head() : 'abc1234fffff'}\n`)
+      if (a.includes('ls-files')) return done((o.tracked ?? []).join('\0'))
       if (a.includes('ls-tree')) return done(o.hasCi === false ? '' : '.github/workflows/test.yml\n')
       if (a.includes('symbolic-ref')) return done('main\n')
       const changed = (o.changed ?? ['2 0 shop/cart.py', '+9 0 tests/test_empty.py']).map(c => ({ isNew: c[0] === '+', c: c.replace('+', '').split(' ') }))
@@ -150,6 +154,11 @@ export function world(on: On, o: Options = {}) {
       if (a.includes('merge-base')) return done('abc1234fffff\n')
       if (a.includes('--cached')) return done('', o.isUnchanged ? 0 : 1)
       if (a.includes('diff') && !a.includes('--quiet')) return done('diff --git a/shop/cart.py b/shop/cart.py\n')
+    }
+    if (a[0] === 'test') return done('', o.installed?.some(p => a[2]!.endsWith(`/shop/${p}`)) ? 0 : 1)
+    if (a[0] === '/usr/bin/sandbox-exec' && a[3]!.startsWith('/bin/')) {
+      seen.supplied.push({ what: a.slice(3).join(' '), claudes: seen.claude.length, runs: seen.sandboxed.length })
+      return done()
     }
     if (a[0] === '/usr/bin/sandbox-exec') {
       seen.sandboxed.push(a)

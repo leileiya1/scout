@@ -5,7 +5,7 @@ import type { EngineInterface } from 'claude-code'
 import { describePr, openPr, persist, publicText, slugOf } from './github'
 import type { Incident } from './incidents'
 import { isTestPath, type Change } from './judge'
-import { caches, prove } from './verify'
+import { caches, packagesOf, prove, supply } from './verify'
 import { t } from './i18n'
 
 const MAX_DIFF = 60_000
@@ -145,7 +145,11 @@ export async function fix($: EngineInterface, home: string, model: string, found
     const run = async (...args: string[]) => (await $.process.run([...git, ...args], { cwd: work })).exitCode === 0
     const base = (await read('rev-parse', 'HEAD')).trim()
     const main = (await read('symbolic-ref', '--short', 'HEAD')).trim()
-    if (i.finding.kind === 'crash') i = { ...i, finding: { ...i.finding, file: locate((await read('ls-files', '-z')).split('\0'), i.finding.file) } }
+    const files = (await read('ls-files', '-z')).split('\0')
+    if (i.finding.kind === 'crash') i = { ...i, finding: { ...i.finding, file: locate(files, i.finding.file) } }
+    const packages = await packagesOf($, i.repo, files)
+    // Never part of a fix, also where the project's own list of what to ignore has no line for them.
+    if (packages.length > 0) await $.fs.write(`${gitDir}/info/exclude`, 'node_modules\n')
 
     let prompt: string
     let start = base
@@ -158,6 +162,7 @@ export async function fix($: EngineInterface, home: string, model: string, found
       prompt = fixPrompt(i, await deployedAs(i, base, async (...args) => (await $.process.run([...git, ...args], { cwd: work })).exitCode))
     }
 
+    await supply($, i.repo, work, packages)
     const tools = i.finding.kind === 'crash' ? ['Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash'] : ['Read', 'Glob', 'Grep']
     onStep(isRework ? t('按你的意见修改', 'Changing it as you asked') : t('找原因、改代码', 'Finding the cause, changing the code'))
     const said = await ask($, work, model, tools, prompt, fixSchema())
@@ -182,7 +187,8 @@ export async function fix($: EngineInterface, home: string, model: string, found
     if (blocked.length > 0) return failed(t(`改动了不允许自动推送的文件：${blocked.slice(0, 5).map(c => c.path).join('、')}`, `Changed files that are never pushed by themselves: ${blocked.slice(0, 5).map(c => c.path).join(', ')}`))
 
     onStep(t('验证测试', 'Running the tests'))
-    const proof = await prove($, git, work, i.test, start, branch, changes.filter(c => c.isTest).map(c => c.path))
+    const proof = await prove($, git, work, i.test, start, branch, changes.filter(c => c.isTest).map(c => c.path), i.repo, packages)
+    if (proof === 'broken' && files.includes('package.json') && !packages.includes('node_modules')) return failed(t(`改完后重新跑测试没有通过，所以没有推送。${i.repo} 里没有 node_modules：先在那里安装一次依赖，再点“重新处理”。${note}`, `The tests did not pass when run again, so nothing was pushed. There is no node_modules in ${i.repo}: install the packages there once, then press Fix again. ${note}`))
     if (proof === 'broken') return failed(t(`改完后重新跑测试没有通过，所以没有推送。${note}`, `The tests did not pass when run again, so nothing was pushed. ${note}`))
 
     onStep(t('独立审查', 'Second review'))
