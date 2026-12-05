@@ -249,7 +249,7 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     const reasons = (i.verdict?.reasons ?? []).filter(r => !/审查|CI|测试|review|test/i.test(r))
     return (
       <Box flexDirection="column" rowGap="sm" width="100%">
-        {Svg && <Svg source={stepsSvg(stepsOf(i), 300, true)} width={300} height={32} alt={look(i).says} />}
+        {Svg && <Svg source={stepsSvg(stepsOf(i), 340, true)} width={340} height={32} alt={look(i).says} />}
         {Story(i)}
         {Rollback(i)}
         {i.note !== '' && Fold(`note-${i.id}`, i.note)}
@@ -283,7 +283,7 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
           {Ring(i)}
           <Box flexDirection="column" flexGrow={1} width={0} minWidth={0}>
             <Button key={`open-${i.id}`} plain onPress={() => act.open(i.id)}><Text weight="semibold">{titleOf(i)}</Text></Button>
-            <Box paddingLeft={inset} columnGap="xs" alignItems="center">
+            <Box paddingLeft={inset} columnGap="xs" alignItems="center" flexWrap="wrap">
               {projects.length > 1 && <Text dimColor size="footnote">{nameOf(i.repo)}</Text>}
               {Svg && look(i).color !== 'inactive' ? Chip(look(i).says, TONE[look(i).color] ?? ICON_COLOR.dim) : <Text dimColor size="footnote">{look(i).says}</Text>}
               {where && <Text dimColor size="footnote">{where.slice(1)}</Text>}

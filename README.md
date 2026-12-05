@@ -2,6 +2,10 @@
 
 Scout watches your Linux servers over SSH and, when a service throws an error, has Claude fix the code: a failing test first, then the fix, your tests, a second Claude's review, and a pull request. You decide what gets merged. Nothing is installed on the servers, and Scout never changes them, except for a container restart you press yourself.
 
+![An error appears on two servers, Claude fixes it, the fix is checked, you press Merge, and Scout watches the release](docs/demo.gif)
+
+<sub>All pictures here are drawn from the panel's own code with made-up servers and data; the animation is sped up.</sub>
+
 中文说明：[README.zh-CN.md](README.zh-CN.md). The panel is in English by default; switch to Chinese in Settings or on the welcome page.
 
 > The plugin is named `aiops-watch`; the panel and the command are called Scout.
@@ -36,11 +40,21 @@ When a connection fails, Scout says why in plain words: host key not trusted yet
 
 **Fixing.** A background Claude works on a temporary clone in a sandbox, with no network and no access to your credentials. It can write only in that clone, in a cache folder beside it, and in new folders made by `mktemp`. It writes a test that fails, fixes the code, and Scout runs your tests again. A second Claude reviews the change. Scout pushes a `fix/` branch and opens a PR; it never pushes to `main` and never force-pushes. At most 15 minutes and $2 per fix, and 5 fixes an hour by default.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/fixes-dark.png">
+  <img src="docs/fixes.png" alt="The list of problems with a fix opened: what it changes, why it counts as small, and where the error was seen">
+</picture>
+
 **Deciding.** Each fix is judged small or big by fixed rules: few lines, no login, payment, schema, dependency or deployment files, a test that proves it, a clean review, green CI. The panel shows why, with a confidence label. Merge, send back with a note, drop or undo, with five seconds to change your mind.
 
 **Auto-merge, earned.** Per project, off by default. Once on, a project is first on trial: a week of watching and three of your own merges that held. A fix merged by itself that is later undone, comes back, or is followed by a new error stops auto-merging until you turn it on again.
 
 **After the release.** Scout follows a merged fix to the server (by the image's `org.opencontainers.image.revision` label) and watches for an hour. If the same error comes back it fixes once more. If a new error starts where the fix went out, it points at the fix and offers **Roll back** in one press.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/servers-dark.png">
+  <img src="docs/servers.png" alt="A server with its CPU, memory, disk and containers, and Claude's answer to why checkout is slow">
+</picture>
 
 **Asking.** "Ask Claude" about a container's log, or ask a whole server a question ("why is it slow?"). For a server, Claude can only pick from twelve fixed read-only checks (top processes, memory, disk wait, ports, restarts, OOM kills, failed units and the like); you press to run them, see the results with secrets blanked out, and press again to send.
 

@@ -6,7 +6,21 @@
 
 在 Mac 上用 SSH 长连接跟随多台服务器的容器（Docker，或没有 Docker 时的 Podman）、systemd 服务和日志文件。发现异常后，在后台另起一个 Claude 修代码，Mod 自己重跑测试，再请另一个 Claude 审查，然后推送 `fix/` 分支并开 PR。服务器上不装东西；除了你在面板里点的“重启”，不做任何修改；你的对话和代码目录不会被占用。
 
+![两台服务器上出现报错，Claude 修好，检查三遍，你点合并，Scout 再盯着它上线](docs/demo-zh.gif)
+
+<sub>这里的图都是用面板自己的代码画的，服务器和数据是编的；动图加快了速度。</sub>
+
 > 状态（2026-12-05）：监听、补漏、后台修复和各类故障在真实 Linux 服务器上用测试容器跑通，包括 Python、Node.js、Java 和 Go 的小型 HTTP 服务；PR、审查、CI、大小判断、自动合并和上线确认在真实 GitHub 测试仓库上跑通。还没有接过真实业务项目。自动合并默认关闭，按项目在面板里打开；没开的项目，合并由你在面板里点。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/fixes-zh-dark.png">
+  <img src="docs/fixes-zh.png" alt="待处理列表，右边打开了一个修复：改了什么、为什么算小问题、在哪里出现过">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/servers-zh-dark.png">
+  <img src="docs/servers-zh.png" alt="一台服务器的 CPU、内存、磁盘和容器，以及 Claude 对“结账为什么变慢了”的回答">
+</picture>
 
 ## 使用
 

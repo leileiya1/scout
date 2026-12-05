@@ -58,7 +58,7 @@ export function stepsSvg(steps: readonly Stepped[], width: number, withLabels: b
   const shown = steps.filter(s => s.state !== 'off')
   const [r, top] = [4, 7]
   // Room at the ends for a word under the first and the last dot.
-  const edge = withLabels ? 14 : r + 2
+  const edge = withLabels ? 28 : r + 2
   const gap = (width - 2 * edge) / Math.max(1, steps.length - 1)
   const x = (n: number) => round(edge + n * gap)
   const lines = shown.slice(1).map((s, n) => `<path d="M${x(n) + r + 2} ${top}H${x(n + 1) - r - 2}" stroke="${s.state === 'todo' ? TRACK : STEP_COLOR[shown[n]!.state === 'todo' ? 'todo' : 'done']}" stroke-width="2" stroke-linecap="round"/>`).join('')
