@@ -285,9 +285,10 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
           <Box flexDirection="column" flexGrow={1} width={0} minWidth={0}>
             <Button key={`open-${i.id}`} plain onPress={() => act.open(i.id)}><Text weight="semibold">{titleOf(i)}</Text></Button>
             <Box paddingLeft={inset} columnGap="xs" alignItems="center" flexWrap="wrap">
-              {projects.length > 1 && <Text dimColor size="footnote">{nameOf(i.repo)}</Text>}
+              {/* 每段都不许被压窄：放不下就整段换到下一行，而不是把“2 台 2 次”挤成一字一行。 */}
+              {projects.length > 1 && <Box flexShrink={0}><Text dimColor size="footnote">{nameOf(i.repo)}</Text></Box>}
               {Svg && look(i).color !== 'inactive' ? Chip(look(i).says, TONE[look(i).color] ?? ICON_COLOR.dim) : <Text dimColor size="footnote">{look(i).says}</Text>}
-              {where && <Text dimColor size="footnote">{where.slice(1)}</Text>}
+              {where && <Box flexShrink={0}><Text dimColor size="footnote">{where.slice(1)}</Text></Box>}
             </Box>
           </Box>
           {isQuick && !v.pending.has(i.id) && !v.busy.has(i.id) ? button(`merge-${i.id}`, tr('合并', 'Merge'), () => act.later(i.id, 'merge')) : <Text dimColor size="footnote" tabular>{clock(i.lastAt, v.now)}</Text>}

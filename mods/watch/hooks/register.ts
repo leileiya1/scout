@@ -1,8 +1,8 @@
 import type { EngineInterface, Register } from 'claude-code'
-import { askAll, close, diffOf, doing, done, fetchDiff, merge, undo, type Kind } from './actions'
+import { askAll, diffOf, fetchDiff, type Kind } from './actions'
 import { readText, reported, unconnected, writeText } from './around'
 import { adviceOf, askClaude, dropAdvice, offer } from './ask'
-import { audit, auditOf, changed, type Who } from './audit'
+import { audit, auditOf, changed } from './audit'
 import { answer } from './commands'
 import { createHistory, readHistory, readUse } from './disk'
 import { createJournal, readEvents, tell, tellAloud } from './events'
@@ -11,29 +11,25 @@ import { sendDigest } from './digest'
 import { discover, foundOf } from './discover'
 import { dropProbe, plan, probesOf, run as runProbe, send as sendProbe } from './probe'
 import { fix } from './fix'
-import { inMaintenance, leftAfter, maintain, maintaining } from './maintenance'
-import { canStartOver, emptyBook, ignore, keepPr, openBook, record, retry, sendBack, standing, startOver, takeNext, sayName, titleOf, type Book, type Incident } from './incidents'
-import { createReader, type Finding } from './log'
+import { leftAfter, maintain, maintaining } from './maintenance'
+import { emptyBook, ignore, keepPr, openBook, retry, sendBack, standing, takeNext, titleOf, type Book, type Incident } from './incidents'
+import { watch, type Listening, type Server } from './listen'
+import { again as againOf, busy, later as laterOf, pending, perform as performOf, said, takeBack, type Pressing } from './presses'
 import { machinesOf as xmachinesOf, runningOf } from './machines'
 import { autoMerges, followDeploys } from './autopilot'
 import { cancelRestart, drainNotes, jobOf, restartLater } from './restart'
 import { changeLogs, closeLogs, freshen, logsOf, readLogs } from './logs'
-import { createSampler, type Stats } from './metrics'
+import type { Stats } from './metrics'
 import { drawGlance, drawPanel } from './panel'
 import { drawBand, drawPhone } from './phone'
 import { describe, groups, openedOf, ROSTER, type Act, type Machine, type Tab, type View } from './view'
 import { earned, toggleAuto } from './trust'
-import { allHosts, idOf, parseConfig, sshArgv, watchScript, type Config, type Target } from './targets'
+import { allHosts, idOf, parseConfig, type Config } from './targets'
 import { setLang, t } from './i18n'
 
 const PANE = 'aiops-watch'
-const MAX_LINE = 4096
-const RETRY_MS = [2_000, 5_000, 15_000, 60_000, 300_000]
 const TICK_MS = 15_000
 const CLAIM_MS = 60_000
-
-type Reader = ReturnType<typeof createReader>
-type Server = { signature: string; state: string; failures: number; readers: Map<string, Reader>; sampler: ReturnType<typeof createSampler>; isStopped: boolean; stop: () => void; wake: () => void }
 
 let home = ''
 let isLeader = false
@@ -45,12 +41,10 @@ let startedAt = ''
 let ledFrom = 0
 let claimedAt = 0
 let wakeLead = () => {}
-let missed = 0
 let isFixing = false
 let isAsking = false
 let isPanelOffered = false
 // How the person has the panel: what is open, and what happens in a few seconds unless they take it back.
-const GRACE_MS = 5_000
 let tab: Tab | 'first' = 'first'
 let project = ''
 let chosen: number | null | 'first' = 'first'
@@ -70,9 +64,6 @@ const shown = new Map<string, { stats: Stats; at: number }>()
 let journal = createJournal([])
 let disks = createHistory({})
 let drawn = ''
-const pending = new Map<number, { kind: Kind; at: number; cancel: () => void }>()
-const busy = new Map<number, string>()
-const said = new Map<number, string>()
 const askedAt = new Map<number, number>()
 let saved = ''
 let saving: Promise<void> = Promise.resolve()
@@ -91,76 +82,6 @@ function save($: EngineInterface) {
   return saving
 }
 
-async function follow($: EngineInterface, host: string, targets: readonly Target[], me: Server) {
-  while (!me.isStopped) {
-    me.readers = new Map(targets.map(t => [idOf(t), createReader(t.root, book.cursors[idOf(t)])]))
-    const began = await $.clock.now()
-    me.state = t('连接中', 'connecting')
-    const ssh = $.process.spawn({ argv: sshArgv(host), input: watchScript(targets, book.cursors) })
-    me.stop = () => void ssh.return({ code: null, signal: null })
-    let beats = 0
-    try {
-      let buffer = ''
-      for await (const { stream, text } of ssh) {
-        if (me.isStopped) break
-        if (stream !== 'stdout') continue
-        const lines = (buffer + text).split('\n')
-        buffer = (lines.pop() ?? '').slice(0, MAX_LINE)
-        let hasFound = false
-        const take = (target: Target, finding: Finding) => {
-          // 维护中：计划内重启引起的退出不算异常；代码报错照记照修，只是不弹提示。按日志自己的时间判断。
-          const isResting = inMaintenance(config, host, Date.parse(finding.at))
-          if (isResting && finding.kind === 'exit') return
-          hasFound = true
-          const { incident, isNew } = record(book, target, finding)
-          if (isNew && finding.at < startedAt) missed++
-          else if (isNew && !isResting) $.ui.toast(t(`Scout：${incident.places[0]} 出现 ${sayName(incident.name)}，后台处理中`, `Scout: ${sayName(incident.name)} in ${incident.places[0]}, being handled`))
-        }
-        for (const line of lines) {
-          if (line === '~') {
-            me.state = 'up'
-            for (const target of targets) {
-              const finding = me.readers.get(idOf(target))!.beat()
-              if (finding) take(target, finding)
-            }
-            // By the second one the backlog of a break has been read.
-            if (++beats === 2 && missed > 0) {
-              $.ui.toast(t(`Scout：你不在时出了 ${missed} 个新异常，正在处理`, `Scout: ${missed} new error${missed === 1 ? '' : 's'} while you were away, being handled`))
-              missed = 0
-            }
-            continue
-          }
-          if (line.startsWith('=')) {
-            // The first two at once: a share of the CPU takes two.
-            if (me.sampler.read(line) && typeof shown.get(host)?.stats.cpu !== 'number') await refresh($)
-            continue
-          }
-          const space = line.indexOf(' ')
-          const target = targets.find(t => t.container === line.slice(0, space))
-          const finding = target && me.readers.get(idOf(target))!.read(line.slice(space + 1, MAX_LINE))
-          if (finding) take(target, finding)
-        }
-        // Reading positions alone are saved by the tick, not for every line of a busy log.
-        if (hasFound) {
-          await save($)
-          void work($)
-          $.ui.invalidate('ui.render')
-        }
-      }
-    } catch {
-      // could not start ssh: same as a lost connection
-    }
-    if (me.isStopped) return
-    for (const [id, reader] of me.readers) book.cursors[id] = reader.cursor()
-    if ((await $.clock.now()) - began > 60_000) me.failures = 0
-    const wait = RETRY_MS[Math.min(me.failures++, RETRY_MS.length - 1)]!
-    me.state = t(`断开，${wait / 1000} 秒后重连`, `disconnected, retrying in ${wait / 1000} s`)
-    const nap = new AbortController()
-    me.wake = () => nap.abort()
-    await $.clock.sleep(wait, { signal: nap.signal }).catch(() => {})
-  }
-}
-
 function stopServer(host: string) {
   const server = servers.get(host)
   if (!server) return
@@ -172,6 +93,26 @@ function stopServer(host: string) {
   shown.delete(host)
 }
 
+// What the listening needs of what this window holds (listen.ts).
+const listening = ($: EngineInterface): Listening => ({
+  book: () => book, config: () => config, startedAt: () => startedAt, refresh: () => refresh($),
+  hasCpu: host => typeof shown.get(host)?.stats.cpu === 'number',
+  found: async () => {
+    await save($)
+    void work($)
+    $.ui.invalidate('ui.render')
+  },
+})
+
+// What the presses on a pull request need of it (presses.ts).
+const pressing = ($: EngineInterface): Pressing => ({
+  book: () => (isLeader ? book : null), save: () => save($), work: () => void work($), stopWriting: () => { isWriting = false },
+  // On to the next one that waits; this one is under 已完成 now.
+  settled: kind => { if (tab !== 'done' && kind !== 'undo') chosen = 'first' },
+})
+const later = ($: EngineInterface, id: number, kind: Kind) => laterOf($, pressing($), id, kind)
+const again = ($: EngineInterface, id: number) => againOf($, pressing($), id)
+
 // Bring the connections in line with the file, which any window may have changed.
 async function reconcile($: EngineInterface) {
   const next = parseConfig(await readText($, `${home}/config.json`))
@@ -182,9 +123,7 @@ async function reconcile($: EngineInterface) {
   for (const [host, server] of [...servers]) if (JSON.stringify(wanted.get(host)) !== server.signature) stopServer(host)
   for (const [host, targets] of wanted) {
     if (servers.has(host)) continue
-    const me: Server = { signature: JSON.stringify(targets), state: t('连接中', 'connecting'), failures: 0, readers: new Map(), sampler: createSampler(), isStopped: false, stop: () => {}, wake: () => {} }
-    servers.set(host, me)
-    follow($, host, targets, me).catch(() => { me.state = t('监听出错，已停止', 'watching failed and stopped') })
+    servers.set(host, watch($, host, targets, listening($)))
   }
   await save($)
 }
@@ -204,7 +143,7 @@ async function autopilot($: EngineInterface) {
     if (busy.has(i.id) || pending.has(i.id)) continue
     // Tried once: what stops it (CI, a conflict, a new commit) is the person's to look at.
     Object.assign(i, { autoAt: null, isManual: true, isAutoMerged: true })
-    void perform($, i.id, 'merge', 'scout')
+    void performOf($, pressing($), i.id, 'merge', 'scout')
   }
   if (await followDeploys($, book.incidents, runningOf(servers), now)) await save($)
   if (config && allHosts(config).length > 0) await sendDigest($, home, journal.events(), book.incidents, now, config.isQuiet || config.isPaused)
@@ -350,50 +289,6 @@ async function look($: EngineInterface): Promise<View> {
 
 const machinesOf = (c: Config | null, now = 0) => xmachinesOf(c, servers, shown, host => disks.forecast(host, now))
 
-// Only ever from a press in the panel; there is no command for these, so nothing that writes prompts can reach them.
-// Nothing is asked twice: it waits a few seconds, in sight, and can be taken back until then.
-async function later($: EngineInterface, id: number, kind: Kind) {
-  const incident = isLeader && book.incidents.find(i => i.id === id)
-  if (!incident || incident.status !== 'pushed' || !incident.pr || busy.has(id) || pending.has(id)) return
-  said.delete(id)
-  isWriting = false
-  const { head } = incident.pr
-  const fire = $.clock.after(GRACE_MS, () => {
-    takeBack(id)
-    // Only what the person was looking at when they pressed.
-    if (incident.pr?.head === head) void perform($, id, kind)
-    else $.ui.invalidate('ui.render')
-  })
-  pending.set(id, { kind, at: (await $.clock.now()) + GRACE_MS, cancel: () => fire.cancel() })
-  $.ui.invalidate('ui.render')
-}
-
-function takeBack(id: number) {
-  pending.get(id)?.cancel()
-  pending.delete(id)
-}
-
-async function perform($: EngineInterface, id: number, kind: Kind, who: Who = 'you') {
-  const incident = isLeader && book.incidents.find(i => i.id === id)
-  if (!incident || incident.status !== 'pushed' || busy.has(id)) return
-  busy.set(id, doing(kind))
-  $.ui.invalidate('ui.render')
-  try {
-    const trouble = kind === 'merge' ? await merge($, book, incident) : kind === 'close' ? await close($, book, incident) : await undo($, book, incident)
-    audit(who, `${{ merge: t('合并', 'Merged'), close: t('关闭', 'Closed'), undo: t('撤销合并', 'Undid') }[kind]} PR #${incident.pr?.number}${trouble ? t('，没有成功', ', which did not work') : ''}`, titleOf(incident), trouble ?? (kind === 'undo' && incident.undo ? t(`撤销用的 PR #${incident.undo.number}`, `undo PR #${incident.undo.number}`) : ''))
-    if (trouble) said.set(id, trouble)
-    // On to the next one that waits; this one is under 已完成 now.
-    else if (tab !== 'done' && kind !== 'undo') chosen = 'first'
-    $.ui.toast(`Scout: ${titleOf(incident)} ${trouble ?? done(kind)}`)
-  } catch {
-    said.set(id, t('没有做完，请到 GitHub 看看现在的状态', 'It did not finish; see where it stands on GitHub'))
-  } finally {
-    busy.delete(id)
-    await save($)
-    $.ui.invalidate('ui.render')
-  }
-}
-
 async function change($: EngineInterface, next: (c: Config) => Config) {
   const current = parseConfig(await readText($, `${home}/config.json`))
   if (!current) return
@@ -409,19 +304,6 @@ async function change($: EngineInterface, next: (c: Config) => Config) {
 const hostsOf = ($: EngineInterface): Hosts => ({ home, notes, openMachines, change: next => change($, next), add: args => command($, `add ${args}`) })
 
 const setPaused = ($: EngineInterface, isPaused: boolean | null) => change($, c => ({ ...c, isPaused: isPaused ?? !c.isPaused }))
-
-async function again($: EngineInterface, id: number): Promise<boolean> {
-  const incident = isLeader && book.incidents.find(i => i.id === id)
-  if (!incident || busy.has(id) || !canStartOver(incident)) return false
-  startOver(incident)
-  audit('you', t('重新处理', 'Fix again'), titleOf(incident))
-  incident.isAsked = true
-  said.delete(id)
-  await save($)
-  void work($)
-  $.ui.invalidate('ui.render')
-  return true
-}
 
 async function command($: EngineInterface, args: string): Promise<string> {
   const current = parseConfig(await readText($, `${home}/config.json`))
