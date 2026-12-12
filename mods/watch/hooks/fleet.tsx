@@ -223,16 +223,17 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
   const Maintenance = (m: Machine) => {
     const until = v.maintenance.get(m.host)
     const Pick = (minutes: number, label: string) => <Button key={`maintain-${m.host}-${minutes}`} label={tr(`${m.host} 维护 ${label}`, `Maintenance on ${m.host} for ${label}`)} plain onPress={() => { void act.maintain(m.host, minutes) }}><Text size="footnote" color="suggestion">{label}</Text></Button>
+    // 上下排：文字一行一行，按钮单独一行。左右并排时窄面板里文字会叠到按钮下面。
     return (
-      <Box columnGap="sm" alignItems="center" width="100%">
-        <Box flexDirection="column" flexGrow={1} width={0} minWidth={0}>
-          {/* 维护中时卡片标题下已经写了“维护中，到几点”，这里不再重复。 */}
-          {!until && <Text size="footnote">{tr('要重启或迁移？先设维护', 'Restarting or moving it? Set maintenance first')}</Text>}
-          <Text size="caption" dimColor>{tr('期间不报警，容器退出不算异常', 'No alerts; containers stopping are not errors')}</Text>
+      <Box flexDirection="column" rowGap="xs" width="100%">
+        {/* 维护中时卡片标题下已经写了“维护中，到几点”，这里不再重复。 */}
+        {!until && <Text size="footnote">{tr('要重启或迁移？先设维护', 'Restarting or moving it? Set maintenance first')}</Text>}
+        <Text size="caption" dimColor>{tr('期间不报警，容器退出不算异常', 'No alerts; containers stopping are not errors')}</Text>
+        <Box columnGap="md" alignItems="center">
+          {until
+            ? <Button key={`maintain-${m.host}-0`} label={tr(`结束 ${m.host} 的维护`, `End maintenance on ${m.host}`)} onPress={() => { void act.maintain(m.host, 0) }}>{tr('结束维护', 'End')}</Button>
+            : [Pick(30, tr('30 分钟', '30 min')), Pick(60, tr('1 小时', '1 hour')), Pick(120, tr('2 小时', '2 hours'))]}
         </Box>
-        {until
-          ? <Button key={`maintain-${m.host}-0`} label={tr(`结束 ${m.host} 的维护`, `End maintenance on ${m.host}`)} onPress={() => { void act.maintain(m.host, 0) }}>{tr('结束维护', 'End')}</Button>
-          : [Pick(30, tr('30 分钟', '30 min')), Pick(60, tr('1 小时', '1 hour')), Pick(120, tr('2 小时', '2 hours'))]}
       </Box>
     )
   }
