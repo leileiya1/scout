@@ -4,6 +4,7 @@ import type { Entry } from './audit'
 import type { Found } from './discover'
 import type { Probe } from './probe'
 import { sayForecast } from './disk'
+import { cpuPinned, peerSays, PINNED_MINUTES } from './peers'
 import { sayName, standing, type Incident } from './incidents'
 import type { Advice, Box as Sent } from './ask'
 import type { Forecast } from './disk'
@@ -224,7 +225,7 @@ export function openedOf(v: Pick<View, 'incidents' | 'project'>, chosen: number 
   return [...g.look, ...g.small, ...g.stuck][0]?.id ?? null
 }
 
-// Servers with something to look at, and why.
+// Servers with something to look at, and why: what is down or full, CPU pinned, or well above the rest of its group.
 type Worry = Readonly<{ machine: Machine; says: string; isLost: boolean }>
 const FULL = { disk: 90, memory: 95, days: 7 }
 export function worries(v: Pick<View, 'machines' | 'isPaused'>): Worry[] {
@@ -232,11 +233,17 @@ export function worries(v: Pick<View, 'machines' | 'isPaused'>): Worry[] {
   return v.machines.flatMap((machine): Worry[] => {
     if (machine.isLost) return [{ machine, says: t('连不上，会自动重试', 'cannot be reached, retrying'), isLost: true }]
     const { stats } = machine
+    const pinned = stats && cpuPinned(stats)
+    const isDiskFull = !!stats && stats.disk >= FULL.disk
+    const isMemoryFull = !!stats && stats.memory >= FULL.memory
     const says = [
       ...machine.boxes.filter(b => !b.isUp).map(b => `${b.name} ${b.state}`),
       ...(stats?.containers.filter(c => c.isUnhealthy).map(c => t(`${c.name} 不健康`, `${c.name} unhealthy`)) ?? []),
-      ...(stats && stats.disk >= FULL.disk ? [t(`磁盘用了 ${Math.round(stats.disk)}%`, `disk ${Math.round(stats.disk)}% full`)] : machine.forecast?.state === 'filling' && machine.forecast.days <= FULL.days ? [t(`磁盘${sayForecast(machine.forecast, 0)}`, `disk ${sayForecast(machine.forecast, 0)}`)] : []),
-      ...(stats && stats.memory >= FULL.memory ? [t(`内存用了 ${Math.round(stats.memory)}%`, `memory ${Math.round(stats.memory)}% used`)] : []),
+      ...(isDiskFull ? [t(`磁盘用了 ${Math.round(stats.disk)}%`, `disk ${Math.round(stats.disk)}% full`)] : machine.forecast?.state === 'filling' && machine.forecast.days <= FULL.days ? [t(`磁盘${sayForecast(machine.forecast, 0)}`, `disk ${sayForecast(machine.forecast, 0)}`)] : []),
+      ...(isMemoryFull ? [t(`内存用了 ${Math.round(stats!.memory)}%`, `memory ${Math.round(stats!.memory)}% used`)] : []),
+      ...(pinned ? [t(`CPU ${PINNED_MINUTES} 分钟都在 ${Math.round(pinned)}% 以上`, `CPU above ${Math.round(pinned)}% for ${PINNED_MINUTES} minutes`)] : []),
+      // 跟同组比明显偏高的，上面按绝对值说过的那项不再说。
+      ...peerSays(machine, v.machines, new Set([...(isDiskFull ? ['disk'] as const : []), ...(isMemoryFull ? ['memory'] as const : []), ...(pinned ? ['cpu'] as const : [])])),
     ]
     return says.length > 0 ? [{ machine, says: says.join(t('，', ', ')), isLost: false }] : []
   })

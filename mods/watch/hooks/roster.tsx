@@ -4,6 +4,7 @@ import type { ElementTable, RenderElement } from 'claude-code'
 import { cellsSvg } from './art'
 import type { makeFleet } from './fleet'
 import { LIT, ROW, WIDE } from './look'
+import { prefixOf } from './peers'
 import { nameOf, type Act, type Machine, type Roster, type View } from './view'
 import { t as tr } from './i18n'
 
@@ -16,9 +17,6 @@ type Fleet = ReturnType<typeof makeFleet>
 export const MANY = 4
 // 列表一次多显示这么多台；有问题的总是全部显示。
 const PAGE = 40
-
-// web-1、web_02、web.3 都归到 web：没有分组配置时，名字前缀是最常见的约定。
-export const prefixOf = (host: string) => host.replace(/[-_.]?\d+$/, '') || host
 
 /**
  * 画列表视图。
