@@ -9,3 +9,6 @@ export const INSET = { borderStyle: 'round', borderColor: '#80808017', backgroun
 // A row that lights under the pointer.
 export const ROW = { paddingX: 'xs' } as const
 export const LIT = '#8080801f'
+// Columns of the pane's body. From WIDE the details lie beside the list, from ROOMY the navigation beside both.
+export const WIDE = 84
+export const ROOMY = 124

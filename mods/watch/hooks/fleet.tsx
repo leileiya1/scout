@@ -1,6 +1,7 @@
 // The servers page: what needs a look, every server with its measures, every container on it, and servers not connected yet.
+// 台数多时整页换成 roster.tsx 的列表；这里的单台卡片同时用作列表里的详情。
 import type { ElementTable, RenderElement } from 'claude-code'
-import { barSvg, blocks, cellsSvg, chipSvg, countdownSvg, columnsSvg, dialSvg, dottedSvg, driveSvg, heat, HUES, lineSvg, PAINT, ROOM, spinnerSvg, tileOf, tileSvg, type Line } from './art'
+import { barSvg, blocks, chipSvg, countdownSvg, columnsSvg, dialSvg, dottedSvg, driveSvg, heat, HUES, lineSvg, PAINT, ROOM, spinnerSvg, tileOf, tileSvg, type Line } from './art'
 import { KEEP, type Container, type Stats } from './metrics'
 import type { Advice, Box as Sent } from './ask'
 import { ICON_COLOR, makeIcons } from './icons'
@@ -9,15 +10,14 @@ import { gb, sayForecast, useOf } from './disk'
 import { timeOf, type Logs } from './logs'
 import { CHECKS } from './probe'
 import { RESTART_MS } from './restart'
-import { isFresh, nameOf, statusText, worries, type Act, type Machine, type View } from './view'
+import { isFresh, statusText, worries, type Act, type Machine, type View } from './view'
 import { isBusy as isBusyNote, t as tr } from './i18n'
+import { drawRoster, MANY } from './roster'
 
 type Ui = ElementTable
 type Svg = ElementTable<'desktop'>['Svg']
 type Child = RenderElement | RenderElement[] | string | false | null | undefined
 
-// Above this many servers, squares by project come first and only the opened ones are listed.
-const FEW = 12
 const STOPPED_SHOWN = 60
 
 // Its color, and the same for a terminal.
@@ -25,7 +25,12 @@ function paint(m: Machine, isWorried: boolean): [string, 'success' | 'error' | '
   return isWorried ? [PAINT.no, 'error'] : m.isUp ? [PAINT.ok, 'success'] : ['#8e8e93', 'inactive']
 }
 
-export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number, act: Act, Begin: () => RenderElement): Child[] {
+/**
+ * 服务器页的部件：按给定宽度（列数）画单台服务器的卡片等。
+ *
+ * 宽度是参数而不是整页宽度，因为列表视图把详情放在右侧一栏，那里的卡片要按那一栏的宽度画图。
+ */
+export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number, act: Act) {
   const { Box, Text, Button, Input } = ui
   const { IconButton, Mark, Disclosure, Chip } = makeIcons(ui, Svg)
   const machines = v.machines.filter(m => v.project === '' || m.boxes.some(b => b.project === v.project))
@@ -36,7 +41,7 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
   const percent = (n: number | null) => (n === null ? '…' : `${n < 10 ? n.toFixed(1) : Math.round(n)}%`)
 
   const Heading = (title: string, aside = '') => <Box justifyContent="space-between" marginTop="sm"><Text dimColor size="caption" weight="semibold">{title}</Text><Text dimColor size="caption">{aside}</Text></Box>
-  const Busy = () => (Svg ? <Svg source={spinnerSvg(18, v.now)} width={18} height={18} alt={tr('请稍等', 'Please wait')} /> : <Text dimColor>…</Text>)
+  const Busy = () => (Svg ? <Svg source={spinnerSvg(18)} width={18} height={18} alt={tr('请稍等', 'Please wait')} /> : <Text dimColor>…</Text>)
 
   // Words for what the pointer is on, beside it and clear of everything else. A width of its own: in the room of what it
   // belongs to each character would stand on a line.
@@ -98,7 +103,7 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
       <Box flexDirection="column" width="100%" rowGap="xs">
         <Box columnGap="xs" alignItems="center" width="100%" {...ROW} hover={{ scope: `row-${id}`, backgroundColor: LIT }}>
           {Svg
-            ? <Svg source={dottedSvg(kind ?? tileOf(c.name, c.image), 24, !c.isRunning, c.isUnhealthy ? PAINT.no : null, v.now)} width={24 + ROOM} height={24 + ROOM} alt="" />
+            ? <Svg source={dottedSvg(kind ?? tileOf(c.name, c.image), 24, !c.isRunning, c.isUnhealthy ? PAINT.no : null)} width={24 + ROOM} height={24 + ROOM} alt="" />
             : <Text color={c.isUnhealthy ? 'error' : c.isRunning ? 'success' : 'inactive'}>●</Text>}
           <Box flexGrow={1} width={0} minWidth={0} alignItems="center" columnGap="xs">
             <Button key={`box-${id}`} plain onPress={() => act.box(id)}><Text dimColor={!c.isRunning}>{c.name}</Text></Button>
@@ -319,9 +324,11 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     )
   }
 
-  const Card = (m: Machine) => {
+  // asDetail：作为列表里选中那台的详情来画，总是展开，收起即取消选中。
+  const Card = (m: Machine, asDetail = false) => {
     const s = m.isUp ? m.stats : null
-    const open = isOpen(m)
+    const open = asDetail || isOpen(m)
+    const fold = () => (asDetail ? act.roster({ picked: '' }) : act.unfoldMachine(m.host))
     const on = s?.containers.filter(c => c.isRunning) ?? []
     // What is watched and is no container: a service, a log file. Shown from what its connection says.
     const others: Container[] = m.boxes.filter(b => b.source).map(b => ({ name: b.name, image: b.source!.ref, isRunning: b.isUp, isUnhealthy: false, status: b.state, id: '', cpu: null, was: 0, memory: '' }))
@@ -334,9 +341,9 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     return (
       <Box flexDirection="column" width="100%" {...SURFACE} paddingX="md" paddingY="sm" rowGap="sm">
         <Box columnGap="md" alignItems="center" width="100%">
-          {Svg ? <Svg source={dottedSvg('server', 34, !m.isUp, color, v.now)} width={34 + ROOM} height={34 + ROOM} alt={worry ? worry.says : m.state} /> : <Text color={key}>●</Text>}
+          {Svg ? <Svg source={dottedSvg('server', 34, !m.isUp, color)} width={34 + ROOM} height={34 + ROOM} alt={worry ? worry.says : m.state} /> : <Text color={key}>●</Text>}
           <Box flexDirection="column" flexGrow={1} width={0} minWidth={0}>
-            <Box columnGap="xs" alignItems="center"><Button key={`machine-${m.host}`} plain onPress={() => act.unfoldMachine(m.host)}><Text weight="semibold">{m.host}</Text></Button>{IconButton(`machine-${m.host}-icon`, open ? 'down' : 'right', open ? tr('收起', 'Fold') : tr('展开', 'Unfold'), () => act.unfoldMachine(m.host))}</Box>
+            <Button key={`machine-${m.host}`} plain onPress={fold}><Text weight="semibold" wrap="truncate-end">{m.host}</Text></Button>
             <Box paddingLeft={Svg ? 0.75 : 0}>{worry && Svg ? Chip(worry.says, ICON_COLOR.no) : <Text size="footnote" dimColor={!worry} color={worry ? 'error' : undefined}>{worry?.says ?? v.notes.get(m.host) ?? (s ? (s.containers.length === 0 ? tr('没有容器，只看整机', 'No containers; the machine only') : tr(`${on.length} 个运行中`, `${on.length} running`)) : m.isUp ? tr('读取中', 'Reading') : m.state)}</Text>}</Box>
           </Box>
           {/* The dials and the buttons keep together, apart from the name. */}
@@ -351,7 +358,10 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
             : <Text dimColor>{tr(`CPU ${percent(s.cpu)} 内存 ${percent(s.memory)} 磁盘 ${percent(s.disk)}`, `CPU ${percent(s.cpu)} memory ${percent(s.memory)} disk ${percent(s.disk)}`)}</Text>)}
           {advice && <Button key={`advice-${m.host}`} label={tr('看建议', 'See the advice')} onPress={() => act.open(advice.id)} />}
           {m.isLost && v.isLeader && IconButton(`reconnect-${m.host}`, 'refresh', tr(`重新连接 ${m.host}`, `Reconnect ${m.host}`), () => act.reconnect(m.host))}
-          {IconButton(`disconnect-${m.host}`, 'pause', tr(`先不看 ${m.host}`, `Stop watching ${m.host}`), () => act.disconnect(m.host))}
+          {/* 收起时有指标环就不放“先不看”：窄面板里给名字留地方，展开后再出现。 */}
+          {(open || !s) && IconButton(`disconnect-${m.host}`, 'pause', tr(`先不看 ${m.host}`, `Stop watching ${m.host}`), () => act.disconnect(m.host))}
+          {/* 展开箭头固定在最右：每张卡位置一致，也不会贴着名字后面的指标环。 */}
+          {IconButton(`machine-${m.host}-icon`, open ? 'down' : 'right', open ? tr('收起', 'Fold') : tr('展开', 'Unfold'), fold)}
           </Box>
         </Box>
         {open && m.isUp && !s && Busy()}
@@ -371,7 +381,7 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
 
   // Where there is room, folded servers two to a row; an opened one has the whole width.
   const grid = (all: Machine[]) => {
-    if (columns < 100) return all.map(Card)
+    if (columns < 100) return all.map(m => Card(m))
     const rows: RenderElement[] = []
     let pair: Machine[] = []
     const flush = () => {
@@ -388,19 +398,6 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     return rows
   }
 
-  const Squares = () => {
-    const projects = [...new Set(machines.flatMap(m => m.boxes.map(b => b.project)))].sort()
-    const groups: [string, string, Machine[]][] = [...projects.map(p => [p, nameOf(p), machines.filter(m => m.boxes.some(b => b.project === p))] as [string, string, Machine[]]), ['', tr('只查看', 'Watched only'), machines.filter(m => m.boxes.length === 0)]]
-    return [...worried.map(w => Card(w.machine)), ...groups.filter(([, , mine]) => mine.length > 0).flatMap(([id, name, mine]) => [
-      <Box columnGap="md" alignItems="center" width="100%">
-        {Disclosure(`project-${id}`, v.openProjects.has(id), <Text weight="semibold">{name}</Text>, () => act.unfold(id))}
-        <Box flexGrow={1} width={0} minWidth={0}>{Svg ? <Svg source={cellsSvg(mine.map(m => colors(m)[0]), Math.max(8, Math.floor(columns / 4)))} alt={tr(`${mine.length} 台服务器`, `${mine.length} servers`)} /> : <Text>{mine.map(m => <Text color={colors(m)[1]}>■</Text>)}</Text>}</Box>
-        <Text dimColor size="footnote">{mine.length}</Text>
-      </Box>,
-      ...(v.openProjects.has(id) ? mine.filter(m => !worryOf(m)).map(Card) : []),
-    ])]
-  }
-
   const isFirst = machines.length === 0
   const Known = () => v.known.map(k => {
     const note = v.notes.get(k.name)
@@ -414,8 +411,15 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     )
   })
 
+  return { machines, worried, worryOf, colors, percent, Card, grid, Heading, Known, isFirst, IconButton }
+}
+
+// 整页：台数少时一台一张卡片，多时换成列表；最后是还没连接的服务器。
+export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number, act: Act, Begin: () => RenderElement): Child[] {
+  const { Text } = ui
+  const { machines, worried, worryOf, grid, Heading, Known, isFirst } = makeFleet(ui, Svg, v, columns, act)
   return [
-    ...(machines.length > FEW ? Squares() : grid([...worried.map(w => w.machine), ...machines.filter(m => !worryOf(m))])),
+    ...(machines.length > MANY ? drawRoster(ui, Svg, v, columns, act, width => makeFleet(ui, Svg, v, width, act)) : grid([...worried.map(w => w.machine), ...machines.filter(m => !worryOf(m))])),
     v.known.length > 0 && Heading(isFirst ? tr('选一台服务器', 'Pick a server') : tr('其他服务器', 'Other servers')),
     ...Known(),
     v.known.length > 0 && isFirst && <Text dimColor size="footnote">{tr('用你现有的 SSH 密钥，只看不改。以后自动连接。', 'Uses your SSH keys. It looks and changes nothing. It reconnects by itself from then on.')}</Text>,

@@ -1,4 +1,5 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, test, type Engine } from 'claude-code/testing'
+import type { On } from 'claude-code'
 import { begin, cmd, configText, hello, HOME, log, NOW, OPEN, target, trace, world } from './world'
 import { setLang } from '../hooks/i18n'
 
@@ -54,25 +55,62 @@ test('one error on many servers is one row, with each server\'s count and versio
   await ui.unmount()
 })
 
-test('forty servers: trouble on top with its reason, the rest one square each, unfolded by project', async ($, on) => {
+// 四十台：一行总览、每台一格，有问题的带原因排最前，其余一台一行；能搜、能分组，点一台就地展开。
+const forty = async ($: Engine, on: On) => {
   const many = Array.from({ length: 40 }, (_, n) => target({ host: `s-${n}`, repo: n < 30 ? '/code/shop' : '/code/member' }))
   const w = world(on, { files: { [`${HOME}/config.json`]: configText(many) }, ssh: { 's-3': Array.from({ length: 99 }, () => []) } })
   w.quiet.push('shop-a @2026-12-04T10:00:00.000000000Z abc1234\n~\n')
   await $.session.start(begin)
   await w.clock.advance(60_000)
+  return w
+}
+
+test('forty servers: a count and a square each, trouble first with its reason, one row each, found, grouped, opened in place', async ($, on) => {
+  const w = await forty($, on)
   const ui = await $.ui.mount(pane('desktop', 45))
   await ui.press({ key: 'tab-servers' })
-  expect(await ui.find({ key: 'machine-s-3' })).toBeDefined()
-  expect(await ui.find(gone('连不上'))).toBeDefined()
-  expect(await ui.find({ key: 'machine-s-4' })).toBeUndefined()
+  expect(await ui.find(gone('40 台服务器'))).toBeDefined()
+  expect(await ui.find(gone('1 台连不上'))).toBeDefined()
   expect(JSON.stringify(await ui.drawn()).match(/height=\\"14\\" rx=/g)).toHaveLength(40)
-  await ui.press({ key: 'project-/code/member' })
-  expect(await ui.find({ key: 'machine-s-35' })).toBeDefined()
+  expect(await ui.find(gone('连不上，会自动重试'))).toBeDefined()
+  // No card until one is opened: one row each, the one in trouble above the rest.
+  expect(await ui.find({ key: 'machine-s-4' })).toBeUndefined()
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(drawn.indexOf('"pick-s-3"')).toBeGreaterThan(-1)
+  expect(drawn.indexOf('"pick-s-3"')).toBeLessThan(drawn.indexOf('"pick-s-0"'))
+  expect(drawn).toContain('"pick-s-39"')
+  await ui.input({ key: 'roster-find', kind: 'change', text: 's-3' })
+  expect(await ui.find({ key: 'pick-s-35' })).toBeDefined()
+  expect(await ui.find({ key: 'pick-s-4' })).toBeUndefined()
+  await ui.input({ key: 'roster-find', kind: 'change', text: 'nothing-like-it' })
+  expect(await ui.find(gone('没有找到'))).toBeDefined()
+  await ui.input({ key: 'roster-find', kind: 'change', text: '' })
+  await ui.select({ key: 'roster-group', value: 'project' })
+  expect(await ui.find({ key: 'group-member' })).toBeDefined()
+  expect(await ui.find({ key: 'group-shop' })).toBeDefined()
+  await ui.select({ key: 'roster-group', value: 'none' })
+  await ui.press({ key: 'pick-s-4' })
+  expect(await ui.find({ key: 'machine-s-4' })).toBeDefined()
+  expect(await ui.find({ key: 'pick-s-4' })).toBeUndefined()
+  await ui.press({ key: 'machine-s-4' })
   expect(await ui.find({ key: 'machine-s-4' })).toBeUndefined()
   const tries = w.ssh.filter(s => s.host === 's-3').length
   await ui.press({ key: 'reconnect-s-3' })
   await w.clock.advance(500)
   expect(w.ssh.filter(s => s.host === 's-3').length).toBe(tries + 1)
+  await ui.unmount()
+})
+
+test('forty servers on a wide pane: the list on the left, the one picked on the right', async ($, on) => {
+  await forty($, on)
+  const ui = await $.ui.mount(pane('desktop', 120))
+  await ui.press({ key: 'tab-servers' })
+  expect(await ui.find(gone('点一台服务器看详情'))).toBeDefined()
+  await ui.press({ key: 'pick-s-4' })
+  expect(await ui.find({ key: 'machine-s-4' })).toBeDefined()
+  expect(await ui.find({ key: 'pick-s-4' })).toBeDefined()
+  await ui.press({ key: 'pick-s-4' })
+  expect(await ui.find({ key: 'machine-s-4' })).toBeUndefined()
   await ui.unmount()
 })
 

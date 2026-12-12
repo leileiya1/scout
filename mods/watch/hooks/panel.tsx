@@ -6,7 +6,7 @@ import { usage } from './targets'
 import { countdownSvg, doneSvg, hitsSvg, lineSvg, PAINT, ringSvg, scoutSvg, spinnerSvg, stepsSvg, underSvg, type Line } from './art'
 import { drawFleet } from './fleet'
 import { ICON_COLOR, makeIcons } from './icons'
-import { INSET, LIT, ROW, SURFACE } from './look'
+import { INSET, LIT, ROOMY, ROW, SURFACE, WIDE } from './look'
 import { drawAudit, drawSettings } from './settings'
 import { brokeAfter, fixBehind, sayCause, sayWhere, span, trendOf } from './story'
 import { trustOf } from './trust'
@@ -15,9 +15,6 @@ import { drawWelcome } from './welcome'
 import { alarm, clock, groups, headline, hostsOf, isFresh, look, nameOf, partsOf, stepsOf, worries, type Act, type Tab, type View } from './view'
 import { t as tr } from './i18n'
 
-// Columns of the pane's body. From WIDE the details lie beside the list, from ROOMY the navigation beside both.
-export const WIDE = 84
-export const ROOMY = 124
 const SHOWN = 12
 const TONE: Record<string, string> = { success: '#34b35f', warning: '#f08a24', error: '#dc5046', suggestion: '#3b8cf5' }
 
@@ -33,7 +30,7 @@ export function drawGlance({ Box, Text }: Ui, Svg: Svg | undefined, v: View) {
   if (!Svg) return <Text><Text color={line.color}>{line.mark}</Text> Scout {line.text}</Text>
   return (
     <Box columnGap="sm" alignItems="center" width="100%">
-      <Svg source={scoutSvg(v.machines.some(m => m.isUp), alarm(v), 26, v.now)} width={26} height={26} alt={line.text} />
+      <Svg source={scoutSvg(v.machines.some(m => m.isUp), alarm(v), 26)} width={26} height={26} alt={line.text} />
       <Box flexGrow={1} width={0} minWidth={0}><Text weight="semibold" wrap="truncate-end">{says}</Text></Box>
     </Box>
   )
@@ -59,10 +56,10 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
   )
   const Ring = (i: Incident) => {
     const l = look(i)
-    return Svg ? <Svg source={ringSvg(partsOf(i), 24, v.now)} width={24} height={24} alt={l.says} /> : <Text color={l.color}>{l.mark}</Text>
+    return Svg ? <Svg source={ringSvg(partsOf(i), 24)} width={24} height={24} alt={l.says} /> : <Text color={l.color}>{l.mark}</Text>
   }
 
-  const Doing = (what: string) => <Box columnGap="sm" alignItems="center">{Svg && <Svg source={spinnerSvg(16, v.now)} width={16} height={16} alt="" />}<Text color="suggestion" size="footnote">{what}</Text></Box>
+  const Doing = (what: string) => <Box columnGap="sm" alignItems="center">{Svg && <Svg source={spinnerSvg(16)} width={16} height={16} alt="" />}<Text color="suggestion" size="footnote">{what}</Text></Box>
 
   // --- one incident ---
 
@@ -249,7 +246,7 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     const reasons = (i.verdict?.reasons ?? []).filter(r => !/审查|CI|测试|review|test/i.test(r))
     return (
       <Box flexDirection="column" rowGap="sm" width="100%">
-        {Svg && <Svg source={stepsSvg(stepsOf(i), 300, true)} width={300} height={32} alt={look(i).says} />}
+        {Svg && <Svg source={stepsSvg(stepsOf(i), 340, true)} width={340} height={32} alt={look(i).says} />}
         {Story(i)}
         {Rollback(i)}
         {i.note !== '' && Fold(`note-${i.id}`, i.note)}
@@ -283,7 +280,7 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
           {Ring(i)}
           <Box flexDirection="column" flexGrow={1} width={0} minWidth={0}>
             <Button key={`open-${i.id}`} plain onPress={() => act.open(i.id)}><Text weight="semibold">{titleOf(i)}</Text></Button>
-            <Box paddingLeft={inset} columnGap="xs" alignItems="center">
+            <Box paddingLeft={inset} columnGap="xs" alignItems="center" flexWrap="wrap">
               {projects.length > 1 && <Text dimColor size="footnote">{nameOf(i.repo)}</Text>}
               {Svg && look(i).color !== 'inactive' ? Chip(look(i).says, TONE[look(i).color] ?? ICON_COLOR.dim) : <Text dimColor size="footnote">{look(i).says}</Text>}
               {where && <Text dimColor size="footnote">{where.slice(1)}</Text>}
@@ -305,7 +302,7 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     if (isEmpty && v.machines.length === 0) return drawFleet(ui, Svg, v, columns, act, Begin)
     const line = headline(v)
     return [
-      isEmpty && <Box flexDirection="column" paddingY="xl" rowGap="sm" alignItems="center" width="100%">{Svg && <Svg source={line.color === 'success' ? doneSvg(64, isFresh(v, v.turnedAt)) : scoutSvg(false, alarm(v), 64, v.now)} width={64} height={64} alt="" />}<Text weight="semibold">{!Svg && <Text color={line.color}>{line.mark} </Text>}{line.text}</Text></Box>,
+      isEmpty && <Box flexDirection="column" paddingY="xl" rowGap="sm" alignItems="center" width="100%">{Svg && <Svg source={line.color === 'success' ? doneSvg(64, isFresh(v, v.turnedAt)) : scoutSvg(false, alarm(v), 64)} width={64} height={64} alt="" />}<Text weight="semibold">{!Svg && <Text color={line.color}>{line.mark} </Text>}{line.text}</Text></Box>,
       section(tr('需要你看', 'Needs your look'), g.look, 'eye', PAINT.warn), section(tr('可以直接合并', 'Ready to merge'), g.small, 'check', PAINT.ok), section(tr('没修好', 'Not fixed'), g.failed, 'alert', PAINT.no), section(tr('不是代码问题，看建议', 'Not a code problem: advice'), g.advice, 'eye', PAINT.warn), section(tr('进行中', 'In progress'), g.working, 'tool', PAINT.now),
     ]
   }
@@ -341,16 +338,23 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
   const Pause = () => (v.machines.length > 1 || v.isPaused) && IconButton('pause', v.isPaused ? 'play' : 'pause', v.isPaused ? tr('全部恢复', 'Resume all') : tr('全部暂停', 'Pause all'), act.pause)
   const alert = v.problem ? <Text color="error">{v.problem}</Text> : v.isPaused ? <Text color="warning" size="footnote">{tr('已暂停，恢复后从这里接着看', 'Paused; resuming picks up from here')}</Text> : null
   // The mark carries the dot only where the tabs beside it do not say it already.
-  const Name = () => <Box columnGap="sm" alignItems="center">{Svg && <Svg source={scoutSvg(v.machines.some(m => m.isUp), null, 24, v.now)} width={24} height={24} alt="" />}<Text size="heading" weight="bold">Scout</Text></Box>
-  // Only one window acts at a time; any other can take that over.
-  const Claim = () => !v.isLeader && v.machines.length + v.incidents.length > 0 && (v.isClaiming ? Doing(tr('正在接管', 'Taking over')) : button('claim', tr('在这里操作', 'Act from here'), act.claim))
-  const page: Child[] = v.folds.has('audit') ? drawAudit(ui, Svg, v, act) : v.tab === 'todo' ? Todo().flat() : v.tab === 'done' ? Done() : v.tab === 'events' ? drawTimeline(ui, Svg, v, act) : drawFleet(ui, Svg, v, isRoomy ? columns - 24 : columns, act, Begin)
+  const Name = () => <Box columnGap="sm" alignItems="center">{Svg && <Svg source={scoutSvg(v.machines.some(m => m.isUp), null, 24)} width={24} height={24} alt="" />}<Text size="heading" weight="bold">Scout</Text></Box>
+  // 同一时间只有一个窗口负责操作；其他窗口在顶栏下方用一行提示说明，并可接管，而不是在顶栏里挤一个大按钮。
+  const Claim = () => !v.isLeader && v.machines.length + v.incidents.length > 0 && (
+    <Box columnGap="sm" alignItems="center" width="100%" {...INSET} paddingX="sm" paddingY="xs">
+      <Box flexGrow={1} width={0} minWidth={0}><Text dimColor size="footnote">{tr('另一个窗口在负责操作，这里只能看', 'Another window is acting; this one only watches')}</Text></Box>
+      {v.isClaiming ? Doing(tr('正在接管', 'Taking over')) : button('claim', tr('在这里操作', 'Act from here'), act.claim)}
+    </Box>
+  )
+  // 设置和操作记录是单独的一页：打开时替换标签页和列表，不和服务器等内容叠在一起。
+  const aside: Child[] | null = v.folds.has('audit') ? drawAudit(ui, Svg, v, act) : v.folds.has('settings') ? drawSettings(ui, Svg, v, act) : null
+  const page: Child[] = v.tab === 'todo' ? Todo().flat() : v.tab === 'done' ? Done() : v.tab === 'events' ? drawTimeline(ui, Svg, v, act) : drawFleet(ui, Svg, v, isRoomy ? columns - 24 : columns, act, Begin)
+  // 顶栏只留标识、项目筛选和两个图标按钮；项目筛选不被挤成“全...”。
   const top = (
     <Box columnGap="sm" alignItems="center" width="100%">
       {Name()}
-      {Projects()}
+      {projects.length > 1 && <Box flexShrink={0}>{Projects()}</Box>}
       <Box flexGrow={1} />
-      {Claim()}
       {Pause()}
       {Gear()}
     </Box>
@@ -359,10 +363,10 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
   if ((v.machines.length === 0 && v.incidents.length === 0 && !v.problem) || v.folds.has('welcome')) {
     return <Box flexDirection="column" rowGap="sm" width="100%">{v.machines.length > 0 && top}{drawWelcome(ui, Svg, v.machines.length > 0 ? [<Box alignSelf="center">{button('fold-welcome', tr('回到面板', 'Back to the panel'), () => act.fold('welcome'), 'primary')}</Box>] : drawFleet(ui, Svg, v, columns, act, Begin), v.machines.length === 0, lang => act.set({ lang }))}</Box>
   }
-  if (!isWide) return <Box flexDirection="column" rowGap="sm" width="100%">{top}{alert}{Tabs('row')}{v.folds.has('settings') && drawSettings(ui, Svg, v, act)}{page}</Box>
+  if (!isWide) return <Box flexDirection="column" rowGap="sm" width="100%">{top}{alert}{Claim()}{aside ?? [Tabs('row'), ...page]}</Box>
 
   // The details beside the list only where there is a list: an empty page, or the record, has the whole width to itself.
-  const isList = !v.folds.has('audit') && (v.tab === 'todo' ? g.yours.length + g.working.length > 0 : v.tab === 'done' && g.over.length > 0)
+  const isList = !aside && (v.tab === 'todo' ? g.yours.length + g.working.length > 0 : v.tab === 'done' && g.over.length > 0)
   const shown = isList ? v.incidents.find(i => i.id === v.opened) : undefined
   const beside = shown
     ? <Box flexDirection="column" rowGap="sm" width="100%">{Actions(shown)}<Text size="title" weight="bold">{titleOf(shown)}</Text><Box {...INSET} paddingX="md" paddingY="sm" width="100%">{Details(shown)}</Box></Box>
@@ -375,17 +379,18 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
           {Tabs('column')}
           {projects.length > 1 && Heading(tr('项目', 'Projects'))}
           {Projects()}
-          {Claim()}
           <Box columnGap="xs">{Pause()}{Gear()}</Box>
         </Box>
       )}
-      {/* The settings over the list and the details both, not squeezed into the list's column. */}
       <Box flexDirection="column" rowGap="sm" flexGrow={1} width={0} minWidth={0}>
-        {!isRoomy && top}{alert}{!isRoomy && Tabs('row')}{v.folds.has('settings') && drawSettings(ui, Svg, v, act)}
-        <Box columnGap="lg" alignItems="flex-start" width="100%">
-          <Box flexDirection="column" rowGap="sm" flexGrow={isList ? 2 : 1} width={0} minWidth={0}>{page}</Box>
-          {isList && <Box flexDirection="column" flexGrow={3} width={0} minWidth={0}>{beside}</Box>}
-        </Box>
+        {!isRoomy && top}{alert}{Claim()}
+        {aside ?? [
+          !isRoomy && Tabs('row'),
+          <Box columnGap="lg" alignItems="flex-start" width="100%">
+            <Box flexDirection="column" rowGap="sm" flexGrow={isList ? 2 : 1} width={0} minWidth={0}>{page}</Box>
+            {isList && <Box flexDirection="column" flexGrow={3} width={0} minWidth={0}>{beside}</Box>}
+          </Box>,
+        ]}
       </Box>
     </Box>
   )

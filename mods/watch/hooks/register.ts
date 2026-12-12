@@ -20,7 +20,7 @@ import { changeLogs, closeLogs, freshen, logsOf, readLogs } from './logs'
 import { createSampler, type Stats } from './metrics'
 import { drawGlance, drawPanel } from './panel'
 import { drawBand, drawPhone } from './phone'
-import { describe, groups, openedOf, type Act, type Machine, type Tab, type View } from './view'
+import { describe, groups, openedOf, ROSTER, type Act, type Machine, type Tab, type View } from './view'
 import { earned, toggleAuto } from './trust'
 import { allHosts, idOf, parseConfig, sshArgv, watchScript, type Config, type Target } from './targets'
 import { setLang, t } from './i18n'
@@ -55,7 +55,7 @@ let project = ''
 let chosen: number | null | 'first' = 'first'
 let isWriting = false
 let areTestsShown = false
-const openProjects = new Set<string>()
+let roster = ROSTER
 const openMachines = new Set<string>()
 const closedMachines = new Set<string>()
 const openStopped = new Set<string>()
@@ -331,7 +331,7 @@ async function look($: EngineInterface): Promise<View> {
   const g = groups({ incidents: b.incidents, project })
   const opened = openedOf({ incidents: b.incidents, project }, chosen)
   return {
-    now, isLeader, isClaiming: !isLeader && now - claimedAt < CLAIM_MS, turnedAt, tab: tab !== 'first' ? tab : g.yours.length + g.working.length > 0 ? 'todo' : 'servers', project, isWriting, areTestsShown, openProjects, busy, said, opened, openMachines, closedMachines, openStopped, folds, openBox, notes, logs: logsOf(openBox), advice: adviceOf(openBox), restart: jobOf(openBox),
+    now, isLeader, isClaiming: !isLeader && now - claimedAt < CLAIM_MS, turnedAt, tab: tab !== 'first' ? tab : g.yours.length + g.working.length > 0 ? 'todo' : 'servers', project, isWriting, areTestsShown, roster, busy, said, opened, openMachines, closedMachines, openStopped, folds, openBox, notes, logs: logsOf(openBox), advice: adviceOf(openBox), restart: jobOf(openBox),
     pending: new Map([...pending].map(([id, p]) => [id, { kind: p.kind, left: Math.max(0, p.at - now) }])),
     diff: diffOf(b.incidents.find(i => i.id === opened)?.pr),
     problem: problem || (c ? '' : t('~/.aiops-watch/config.json 格式不对', '~/.aiops-watch/config.json is not valid')),
@@ -474,7 +474,7 @@ export const register: Register = on => {
     const v = await look($)
     if (e.props.placement === 'widget') return drawGlance(ui, Svg, v)
     if (v.tab !== 'servers') void fetchDiff($, v.incidents.find(i => i.id === v.opened)?.pr)
-    for (const m of v.machines) if (m.isUp && (openMachines.has(m.host) || (v.machines.length === 1 && !closedMachines.has(m.host)))) void Promise.all([readUse($, m.host), discover($, m.host, home.replace(/\/[^/]*$/, ''), `${home}/repos`, config?.targets.map(t => t.repo) ?? [])])
+    for (const m of v.machines) if (m.isUp && (openMachines.has(m.host) || roster.picked === m.host || (v.machines.length === 1 && !closedMachines.has(m.host)))) void Promise.all([readUse($, m.host), discover($, m.host, home.replace(/\/[^/]*$/, ''), `${home}/repos`, config?.targets.map(t => t.repo) ?? [])])
     // Takes what was just changed, so a change and its drawing fit on one line.
     const redraw = (_changed?: unknown) => { $.ui.invalidate('ui.render') }
     const flip = (open: Set<string>, key: string) => redraw(open.delete(key) || open.add(key))
@@ -482,6 +482,9 @@ export const register: Register = on => {
       tab: async next => {
         turnedAt = await $.clock.now()
         tab = next
+        // 宽屏侧栏里点标签：离开设置页和操作记录，回到那个标签。
+        folds.delete('settings')
+        folds.delete('audit')
         chosen = next === 'todo' ? 'first' : null
         isWriting = false
         redraw()
@@ -495,7 +498,7 @@ export const register: Register = on => {
         areTestsShown = false
         redraw()
       },
-      unfold: repo => flip(openProjects, repo),
+      roster: change => redraw(roster = { ...roster, ...change }),
       fold: key => flip(folds, key),
       unfoldMachine: host => {
         const isOpen = openMachines.has(host) || (v.machines.length === 1 && !closedMachines.has(host))

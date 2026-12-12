@@ -6,18 +6,18 @@ const TRACK = '#8e8e9333'
 // Each measure its own color while there is nothing wrong with it.
 export const HUES = { cpu: '#3b8cf5', memory: '#8f6ff0', disk: '#20a9a0' } as const
 const round = (n: number) => Math.round(n * 100) / 100
-// The desktop loads every image anew at every redraw, and its animation starts over with it. So a drawing moves only
-// where it is told that something just changed (`isNew`), from what was to what is; what goes on and on takes the time,
-// and goes on from where it was. Nobody who asked for less motion gets any.
+// 桌面端按 source 字符串认图：source 变了就重新加载这张图（短暂空白，动画从头开始）。所以一次性的动画只在被告知
+// 刚刚变化时（`isNew`）才出现；循环动画不再把当前时间写进 source，同样的状态永远是同一串标记，重绘时图片保持不动，
+// 不会因为每次重绘都换图而闪烁、打断滚动。代价是图片真被换掉时循环动画从头开始，这无关紧要。要求减少动效的人看不到动画。
 const moving = (css: string) => `<style>@media (prefers-reduced-motion:no-preference){${css}}</style>`
-const endless = (name: string, seconds: number, now: number, how: string) => `animation:${name} ${seconds}s ${how} -${(now % (seconds * 1000)) / 1000}s infinite`
+const endless = (name: string, seconds: number, how: string) => `animation:${name} ${seconds}s ${how} infinite`
 const EASE = 'cubic-bezier(.2,.8,.2,1)'
 const svg = (w: number, h: number, body: string, box = `0 0 ${w} ${h}`) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${box}">${body}</svg>`
 
 // Cuts a small round place out of what is drawn, for a dot that stands on any background.
 const notch = (size: number, x: number, y: number, r: number) => `<defs><mask id="n"><rect width="${size}" height="${size}" fill="#fff"/><circle cx="${x}" cy="${y}" r="${r}" fill="#000"/></mask></defs>`
-const pulsing = (x: number, y: number, r: number, color: string, now: number) =>
-  `${moving(`@keyframes p{from{r:${round(r)}px;opacity:.6}70%,to{r:${round(r * 1.9)}px;opacity:0}}.p{${endless('p', 1.6, now, 'ease-out')}}`)}<circle class="p" cx="${x}" cy="${y}" r="${r}" fill="${color}" opacity="0"/><circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`
+const pulsing = (x: number, y: number, r: number, color: string) =>
+  `${moving(`@keyframes p{from{r:${round(r)}px;opacity:.6}70%,to{r:${round(r * 1.9)}px;opacity:0}}.p{${endless('p', 1.6, 'ease-out')}}`)}<circle class="p" cx="${x}" cy="${y}" r="${r}" fill="${color}" opacity="0"/><circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`
 
 const arcs = (parts: readonly Part[], c: number, r: number, w: number) => parts.map((part, n) => {
   const [a, b] = [(n / 3 + 0.035) * 2 * Math.PI, ((n + 1) / 3 - 0.035) * 2 * Math.PI]
@@ -26,21 +26,21 @@ const arcs = (parts: readonly Part[], c: number, r: number, w: number) => parts.
 }).join('')
 
 // Three arcs: tests, review, CI. The one at work breathes.
-export function ringSvg(parts: readonly Part[], size: number, now: number): string {
+export function ringSvg(parts: readonly Part[], size: number): string {
   const w = size * 0.135
-  return svg(size, size, (parts.includes('now') ? moving(`@keyframes w{50%{opacity:.3}}.w{${endless('w', 1.6, now, 'ease-in-out')}}`) : '') + arcs(parts, size / 2, (size - w) / 2 - 0.5, w))
+  return svg(size, size, (parts.includes('now') ? moving(`@keyframes w{50%{opacity:.3}}.w{${endless('w', 1.6, 'ease-in-out')}}`) : '') + arcs(parts, size / 2, (size - w) / 2 - 0.5, w))
 }
 
 // The mark of the whole thing. What is wrong is a dot on its corner, as on an app's icon.
-export function scoutSvg(isOn: boolean, alarm: 'no' | 'warn' | null, size: number, now: number): string {
+export function scoutSvg(isOn: boolean, alarm: 'no' | 'warn' | null, size: number): string {
   const [w, r] = [size * 0.135, size * 0.17]
   const at = size - r * 2.1
   const ring = arcs(isOn ? ['ok', 'ok', 'ok'] : ['none', 'none', 'none'], size / 2, (size - w) / 2 - 2, w)
   if (!alarm) return svg(size, size, ring)
-  return svg(size, size, `${notch(size, at + r, r * 1.1, r * 1.5)}<g mask="url(#n)">${ring}</g>${pulsing(at + r, r * 1.1, r, PAINT[alarm], now)}`)
+  return svg(size, size, `${notch(size, at + r, r * 1.1, r * 1.5)}<g mask="url(#n)">${ring}</g>${pulsing(at + r, r * 1.1, r, PAINT[alarm])}`)
 }
 
-export const spinnerSvg = (size: number, now: number) => svg(size, size, `${moving(`@keyframes s{to{transform:rotate(360deg)}}.s{transform-origin:center;${endless('s', 0.9, now, 'linear')}}`)}<circle cx="8" cy="8" r="6" fill="none" stroke="${TRACK}" stroke-width="2"/><path class="s" d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="${PAINT.now}" stroke-width="2" stroke-linecap="round"/>`, '0 0 16 16')
+export const spinnerSvg = (size: number) => svg(size, size, `${moving(`@keyframes s{to{transform:rotate(360deg)}}.s{transform-origin:center;${endless('s', 0.9, 'linear')}}`)}<circle cx="8" cy="8" r="6" fill="none" stroke="${TRACK}" stroke-width="2"/><path class="s" d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="${PAINT.now}" stroke-width="2" stroke-linecap="round"/>`, '0 0 16 16')
 
 // Nothing to do: the ring closes, then the check is drawn.
 export const doneSvg = (size: number, isNew: boolean) => svg(size, size, `${isNew ? moving(`@keyframes d{from{stroke-dashoffset:100}}.d{animation:d .7s ${EASE} both}.e{animation:d .35s .5s ease-out both}`) : ''}<g fill="none" stroke="${PAINT.ok}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="100"><circle class="d" cx="32" cy="32" r="27" stroke-width="5" pathLength="100" transform="rotate(-90 32 32)"/><path class="e" d="m21 33 8 8 15-17" stroke-width="5.500" pathLength="100"/></g>`, '0 0 64 64')
@@ -58,7 +58,7 @@ export function stepsSvg(steps: readonly Stepped[], width: number, withLabels: b
   const shown = steps.filter(s => s.state !== 'off')
   const [r, top] = [4, 7]
   // Room at the ends for a word under the first and the last dot.
-  const edge = withLabels ? 14 : r + 2
+  const edge = withLabels ? 28 : r + 2
   const gap = (width - 2 * edge) / Math.max(1, steps.length - 1)
   const x = (n: number) => round(edge + n * gap)
   const lines = shown.slice(1).map((s, n) => `<path d="M${x(n) + r + 2} ${top}H${x(n + 1) - r - 2}" stroke="${s.state === 'todo' ? TRACK : STEP_COLOR[shown[n]!.state === 'todo' ? 'todo' : 'done']}" stroke-width="2" stroke-linecap="round"/>`).join('')
@@ -110,11 +110,11 @@ export const tileOf = (name: string, image: string): Tile => (KINDS.find(([k]) =
 
 // How much wider and taller a tile with room for a dot is. Those beside it take the same room, so names stand in one line.
 export const ROOM = 8
-export function dottedSvg(kind: Tile, size: number, isOff: boolean, dot: string | null, now: number): string {
+export function dottedSvg(kind: Tile, size: number, isOff: boolean, dot: string | null): string {
   const [full, x, y, r] = [size + ROOM, size - 1, size + 1, size * 0.07 + 2.4]
   const tile = `<g transform="translate(0 ${ROOM / 2})">${tileSvg(kind, size, isOff)}</g>`
   if (!dot) return svg(full, full, tile)
-  return svg(full, full, `${notch(full, x, y, r + 2)}<g mask="url(#n)">${tile}</g>${dot === PAINT.no ? pulsing(x, y, r, dot, now) : `<circle cx="${x}" cy="${y}" r="${r}" fill="${dot}"/>`}`)
+  return svg(full, full, `${notch(full, x, y, r + 2)}<g mask="url(#n)">${tile}</g>${dot === PAINT.no ? pulsing(x, y, r, dot) : `<circle cx="${x}" cy="${y}" r="${r}" fill="${dot}"/>`}`)
 }
 
 export function tileSvg(kind: Tile, size: number, isOff = false): string {

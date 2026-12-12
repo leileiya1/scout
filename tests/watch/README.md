@@ -23,4 +23,6 @@ bun tests/watch/autopilot.ts /tmp/aiops-auto <owner>/<test-repo>
 python3 tests/watch/demo_live.py <服务器> <owner>/<test-repo>
 # 打回重改、合并和撤销：会真的合并再撤销，主分支会多几个提交
 bun tests/watch/github.ts /tmp/aiops-actions <owner>/<test-repo>
+# README 里的图和动图：不连服务器、不调用模型，数据是编的。需要 playwright 的 Chromium 和 ffmpeg
+bun --jsx-runtime=classic --jsx-factory=h tests/watch/shots/make.ts
 ```

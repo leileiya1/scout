@@ -116,7 +116,7 @@ export function drawTimeline(ui: Ui, Svg: Svg | undefined, v: View, act: Act): R
     return (
       <Box flexDirection="column" width="100%" {...SURFACE} paddingX="md" paddingY="sm" rowGap="sm">
         <Box columnGap="sm" alignItems="center" width="100%">
-          {Svg ? <Svg source={dottedSvg('server', 26, false, COLOR[worst], v.now)} width={34} height={34} alt="" /> : Dot(worst)}
+          {Svg ? <Svg source={dottedSvg('server', 26, false, COLOR[worst])} width={34} height={34} alt="" /> : Dot(worst)}
           <Box flexDirection="column" flexGrow={1} width={0} minWidth={0}>
             <Box columnGap="xs" alignItems="center"><Button key={`fold-${fold}`} plain onPress={() => act.fold(fold)}><Text weight="semibold">{host}</Text></Button>{IconButton(`fold-${fold}-icon`, isOpen ? 'down' : 'right', isOpen ? tr('收起', 'Fold') : tr('展开', 'Unfold'), () => act.fold(fold))}</Box>
             <Box paddingLeft={inset}><Text size="footnote" dimColor>{[trouble > 0 ? tr(`${trouble} 件要留意`, `${trouble} to watch`) : '', good > 0 ? tr(`${good} 件修好`, `${good} fixed`) : '', tr(`${threads.length} 项`, `${threads.length} item${threads.length === 1 ? '' : 's'}`)].filter(Boolean).join(' · ')}</Text></Box>

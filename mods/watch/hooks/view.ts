@@ -17,6 +17,12 @@ import { t } from './i18n'
 import type { Lang } from './i18n'
 
 export type Tab = 'todo' | 'done' | 'servers' | 'events'
+/**
+ * 服务器多时列表视图的看法：搜索词、排序、分组、显示多少台，以及打开详情的那一台（空为没有）。
+ * 只改变怎么看，不碰服务器。
+ */
+export type Roster = Readonly<{ query: string; sort: 'worst' | 'name'; group: 'none' | 'project' | 'prefix'; shown: number; picked: string }>
+export const ROSTER: Roster = { query: '', sort: 'worst', group: 'none', shown: 40, picked: '' }
 export type Box = Readonly<{ name: string; project: string; state: string; isUp: boolean; source?: Source }>
 export type Machine = Readonly<{ host: string; state: string; isUp: boolean; isLost: boolean; boxes: readonly Box[]; stats: Stats | null; statsAt: number; forecast: Forecast | null }>
 export type View = Readonly<{
@@ -46,7 +52,7 @@ export type View = Readonly<{
   opened: number | null
   isWriting: boolean
   areTestsShown: boolean
-  openProjects: ReadonlySet<string>
+  roster: Roster
   openMachines: ReadonlySet<string>
   closedMachines: ReadonlySet<string>
   openStopped: ReadonlySet<string>
@@ -80,7 +86,7 @@ export type Act = Readonly<{
   tab: (tab: Tab) => void
   project: (repo: string) => void
   open: (id: number) => void
-  unfold: (repo: string) => void
+  roster: (change: Partial<Roster>) => void
   unfoldMachine: (host: string) => void
   unfoldStopped: (host: string) => void
   box: (id: string) => void
