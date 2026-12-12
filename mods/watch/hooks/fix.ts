@@ -53,6 +53,7 @@ function fixPrompt(i: Incident, deployed: string): string {
 
 - Exit code: ${f.code}
 - Killed for using too much memory: ${f.isOutOfMemory ? 'yes' : 'no'}
+- Servers it stopped on so far: ${new Set(i.places.map(p => p.split('/')[0])).size}
 ${facts}
 
 There is no stack trace, so there is not enough to change code on. Only read the code, the Dockerfile and how it is started, and say the most likely cause, what points to it, and what to do next. Answer not_code or unsure.

@@ -155,12 +155,19 @@ export const sayName = (name: string) => name === '内存超限' ? t('内存超�
 
 export const titleOf = (i: Incident) => i.title || (i.finding.kind === 'crash' ? `${i.name} ${i.finding.file}:${i.finding.line}` : `${i.places[0]!.split("/")[1]} ${sayName(i.name)}`)
 
-// One code error is one incident however many servers show it; a stopped container is its own.
+/**
+ * 记下一次报错，返回它归到的那条异常。
+ *
+ * 归并规则：代码报错按“项目 + 错误名 + 文件和行”归并；容器无报错退出按“项目 + 退出原因 + 容器名”归并。
+ * 两种都不看是哪台服务器，所以同一个问题出现在几台上都只算一条、只分析一次，places 里记着都在哪。
+ * 旧版本的退出记录按“服务器/容器”记（legacy），同一处再停时仍归到那条，不另起一条。
+ */
 export function record(book: Book, target: Target, finding: Finding): { incident: Incident; isNew: boolean } {
   const name = nameOf(finding)
   const place = idOf(target)
-  const key = JSON.stringify([target.repo, name, ...(finding.kind === 'crash' ? [finding.file, finding.line] : [place])])
-  const known = book.incidents.find(i => i.key === key)
+  const key = JSON.stringify([target.repo, name, ...(finding.kind === 'crash' ? [finding.file, finding.line] : ['container', target.container])])
+  const legacy = finding.kind === 'exit' ? JSON.stringify([target.repo, name, place]) : null
+  const known = book.incidents.find(i => i.key === key) ?? book.incidents.find(i => legacy !== null && i.key === legacy)
   if (known) {
     known.count++
     known.test = target.test

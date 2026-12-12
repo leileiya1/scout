@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { at, begin, cmd, configText, down, hello, HOME, log, target, trace, world } from './world'
 import { setLang } from '../hooks/i18n'
+import { record } from '../hooks/incidents'
 
 // These read the Chinese words; English is checked where a test says so.
 setLang('zh')
@@ -175,6 +176,31 @@ test('a container that dies without a traceback is analysed once, with no tool t
   const { argv } = w.claude[0]!
   expect(argv.slice(argv.indexOf('--tools') + 1, argv.indexOf('--permission-mode'))).toEqual(['Read', 'Glob', 'Grep'])
   expect(w.git.some(g => g.includes(' push '))).toBe(false)
+})
+
+test('the same container stopping the same way on several servers is one incident, analysed once; another way or another container is its own', async ($, on) => {
+  const two = { [CONFIG]: configText([target(), target({ host: 'web-2' }), target({ host: 'web-3' })]) }
+  const w = world(on, { files: two, answer: { outcome: 'not_code', summary: '内存上限太低' }, ssh: {
+    'web-1': [[hello() + log(1, ['loading']) + down(137, true)]],
+    'web-2': [[hello() + log(1, ['loading']) + down(137, true, '2026-12-04T10:00:07')]],
+    'web-3': [[hello() + log(1, ['loading']) + down(1, false, '2026-12-04T10:00:08')]],
+  } })
+  await $.session.start(begin)
+  await w.clock.advance(60_000)
+  const all = w.state().incidents
+  expect(all.map((i: any) => [i.name, i.places])).toEqual([['内存超限', ['web-1/shop-a', 'web-2/shop-a']], ['异常退出 1', ['web-3/shop-a']]])
+  expect(w.claude.filter(c => c.input.includes('stopped unexpectedly'))).toHaveLength(2)
+  // The count of servers goes to Claude, never their names.
+  for (const c of w.claude) expect(c.input).not.toMatch(/web-\d/)
+})
+
+test('an exit recorded by an older version under its server still gathers the next stop there', () => {
+  const book = { version: 1, nextId: 2, starts: [], cursors: {}, incidents: [{ id: 1, key: JSON.stringify(['/code/shop', '内存超限', 'web-1/shop-a']), repo: '/code/shop', name: '内存超限', places: ['web-1/shop-a'], seen: {}, count: 1, status: 'analysed', finding: { kind: 'exit', code: 137, isOutOfMemory: true, commit: null, at: '2026-12-04T10:00:00Z' }, firstAt: '2026-12-04T10:00:00Z', lastAt: '2026-12-04T10:00:00Z' }] } as any
+  const again = record(book, target(), { kind: 'exit', code: 137, isOutOfMemory: true, commit: null, at: '2026-12-04T11:00:00Z' })
+  expect([again.isNew, again.incident.id, again.incident.count]).toEqual([false, 1, 2])
+  const elsewhere = record(book, target({ host: 'web-2' }), { kind: 'exit', code: 137, isOutOfMemory: true, commit: null, at: '2026-12-04T11:00:00Z' })
+  expect(elsewhere.isNew).toBe(true)
+  expect(record(book, target({ host: 'web-3' }), { kind: 'exit', code: 137, isOutOfMemory: true, commit: null, at: '2026-12-04T11:01:00Z' }).incident.id).toBe(elsewhere.incident.id)
 })
 
 test('an exit its own traceback explains, a normal stop and an old stop are not reported', async ($, on) => {
