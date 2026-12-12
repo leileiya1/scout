@@ -241,9 +241,10 @@ export function gather(news: readonly Readonly<{ e: Event; key: string }>[], now
   return { cancel, send }
 }
 
-// `muted`: containers ("host/name") the person asked not to hear about.
-export async function tellAloud($: EngineInterface, fresh: readonly Event[], now: number, muted: readonly string[] = []) {
-  const news = fresh.filter(e => !isMuted(e, muted)).flatMap(e => {
+// `muted`: containers ("host/name") the person asked not to hear about. `resting`: servers under maintenance, whose
+// news is kept on the timeline but not said aloud (maintenance.ts).
+export async function tellAloud($: EngineInterface, fresh: readonly Event[], now: number, muted: readonly string[] = [], resting: ReadonlySet<string> = new Set()) {
+  const news = fresh.filter(e => !isMuted(e, muted) && !resting.has(e.host)).flatMap(e => {
     const key = aloud(e, now, told)
     return key ? [{ e, key }] : []
   })

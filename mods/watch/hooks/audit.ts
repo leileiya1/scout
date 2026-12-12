@@ -39,6 +39,8 @@ export async function auditOf($: EngineInterface, home: string, isWanted: boolea
   return isWanted ? readAudit(await readText($, `${home}/audit.json`), await $.clock.now()) : []
 }
 
+const hm = (at: number) => { const d = new Date(at); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
+
 // A change of settings in words; nothing for a change that is not one.
 export function changed(was: Config, now: Config): string[] {
   const added = <T,>(a: readonly T[], b: readonly T[]) => b.filter(x => !a.includes(x))
@@ -52,6 +54,7 @@ export function changed(was: Config, now: Config): string[] {
     ...added(now.autoMerge, was.autoMerge).map(r => t(`关闭 ${nameOf(r)} 的小问题自动合并`, `Auto-merge off for ${nameOf(r)}`)),
     ...added(was.muted, now.muted).map(m => t(`不再通知 ${m}`, `Muted ${m}`)),
     ...added(now.muted, was.muted).map(m => t(`恢复通知 ${m}`, `Unmuted ${m}`)),
+    ...Object.entries(now.maintenance).filter(([h, w]) => JSON.stringify(was.maintenance[h]) !== JSON.stringify(w)).map(([h, w]) => (was.maintenance[h]?.from === w.from && w.until < was.maintenance[h]!.until ? t(`结束 ${h} 的维护`, `Ended maintenance on ${h}`) : t(`${h} 进入维护，到 ${hm(w.until)}`, `Maintenance on ${h} until ${hm(w.until)}`))),
     ...(was.isPaused !== now.isPaused ? [now.isPaused ? t('暂停全部监听', 'Paused all watching') : t('恢复监听', 'Resumed watching')] : []),
     ...(was.isQuiet !== now.isQuiet ? [now.isQuiet ? t('关闭系统通知', 'Turned notifications off') : t('打开系统通知', 'Turned notifications on')] : []),
     ...(was.fixesPerHour !== now.fixesPerHour ? [t(`每小时最多修复改成 ${now.fixesPerHour} 个`, `Fixes per hour set to ${now.fixesPerHour}`)] : []),

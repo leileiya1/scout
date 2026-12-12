@@ -11,6 +11,7 @@ import { sendDigest } from './digest'
 import { discover, foundOf } from './discover'
 import { dropProbe, plan, probesOf, run as runProbe, send as sendProbe } from './probe'
 import { fix } from './fix'
+import { inMaintenance, leftAfter, maintain, maintaining } from './maintenance'
 import { canStartOver, emptyBook, ignore, keepPr, openBook, record, retry, sendBack, standing, startOver, takeNext, sayName, titleOf, type Book, type Incident } from './incidents'
 import { createReader, type Finding } from './log'
 import { machinesOf as xmachinesOf, runningOf } from './machines'
@@ -107,10 +108,13 @@ async function follow($: EngineInterface, host: string, targets: readonly Target
         buffer = (lines.pop() ?? '').slice(0, MAX_LINE)
         let hasFound = false
         const take = (target: Target, finding: Finding) => {
+          // 维护中：计划内重启引起的退出不算异常；代码报错照记照修，只是不弹提示。按日志自己的时间判断。
+          const isResting = inMaintenance(config, host, Date.parse(finding.at))
+          if (isResting && finding.kind === 'exit') return
           hasFound = true
           const { incident, isNew } = record(book, target, finding)
           if (isNew && finding.at < startedAt) missed++
-          else if (isNew) $.ui.toast(t(`Scout：${incident.places[0]} 出现 ${sayName(incident.name)}，后台处理中`, `Scout: ${sayName(incident.name)} in ${incident.places[0]}, being handled`))
+          else if (isNew && !isResting) $.ui.toast(t(`Scout：${incident.places[0]} 出现 ${sayName(incident.name)}，后台处理中`, `Scout: ${sayName(incident.name)} in ${incident.places[0]}, being handled`))
         }
         for (const line of lines) {
           if (line === '~') {
@@ -312,9 +316,9 @@ async function refresh($: EngineInterface) {
     if (stats && disks.add(host, now, stats.diskUsed, stats.diskTotal)) await writeText($, home, 'disk.json', disks.text())
   }
   const machines = machinesOf(config, now)
-  const fresh = journal.see(machines, book.incidents, now, drainNotes())
+  const fresh = journal.see(machines, book.incidents, now, [...drainNotes(), ...leftAfter(config, machines, now)])
   if (fresh.length > 0) await writeText($, home, 'events.json', JSON.stringify(journal.events()))
-  if (fresh.length > 0 && !config?.isQuiet && !config?.isPaused) void tellAloud($, fresh, now, config?.muted)
+  if (fresh.length > 0 && !config?.isQuiet && !config?.isPaused) void tellAloud($, fresh, now, config?.muted, new Set(maintaining(config, now).keys()))
   const next = JSON.stringify([machines, book.incidents, config, problem, journal.events().length])
   if (next !== drawn) $.ui.invalidate('ui.render')
   drawn = next
@@ -338,7 +342,7 @@ async function look($: EngineInterface): Promise<View> {
     isPaused: c?.isPaused ?? false,
     incidents: b.incidents, isQuiet: c?.isQuiet ?? false, autoMerge: c?.autoMerge ?? [], autoSince: c?.autoSince ?? {}, fixesPerHour: c?.fixesPerHour ?? 5, model: c?.model ?? 'sonnet',
     events: isLeader ? journal.events() : readEvents(await readText($, `${home}/events.json`), now),
-    machines, known: await unconnected($, machines.map(m => m.host), c?.resting ?? []), muted: c?.muted ?? [],
+    machines, known: await unconnected($, machines.map(m => m.host), c?.resting ?? []), muted: c?.muted ?? [], maintenance: maintaining(c, now),
     audit: await auditOf($, home, folds.has('audit')), probes: probesOf(),
     found: new Map(machines.map(m => [m.host, foundOf(m.host).filter(f => !m.boxes.some(b => b.name === f.as))])),
   }
@@ -563,6 +567,7 @@ export const register: Register = on => {
       set: patch => change($, c => ({ ...c, ...patch })),
       auto: async repo => change($, toggleAuto(repo, await $.clock.now())),
       quiet: () => change($, c => ({ ...c, isQuiet: !c.isQuiet })),
+      maintain: async (host, minutes) => change($, maintain(host, minutes, await $.clock.now())),
       claim: () => claim($),
     }
     return e.surface === 'mobile' ? drawPhone(ui, v, act) : drawPanel(ui, Svg, v, e.props.bodyColumns, act)

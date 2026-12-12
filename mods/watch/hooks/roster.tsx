@@ -5,7 +5,7 @@ import { cellsSvg } from './art'
 import type { makeFleet } from './fleet'
 import { LIT, ROW, WIDE } from './look'
 import { prefixOf } from './peers'
-import { nameOf, sameTrouble, type Act, type Machine, type Roster, type View } from './view'
+import { nameOf, sameTrouble, sayMaintenance, type Act, type Machine, type Roster, type View } from './view'
 import { t as tr } from './i18n'
 
 type Ui = ElementTable
@@ -95,6 +95,7 @@ export function drawRoster(ui: Ui, Svg: Svg | undefined, v: View, columns: numbe
     const whole = f.worryOf(m)
     const says = whole?.reasons.filter((r, n) => !(inGroup && n === 0 && r.says.toLowerCase() === inGroup.label.toLowerCase())).map(r => r.says).join(tr('，', ', '))
     const worry = whole && says ? { says } : undefined
+    const until = v.maintenance.get(m.host)
     const s = m.isUp ? m.stats : null
     const isPicked = m === picked
     return (
@@ -102,7 +103,7 @@ export function drawRoster(ui: Ui, Svg: Svg | undefined, v: View, columns: numbe
         <Text color={f.colors(m)[1]}>●</Text>
         <Box flexDirection="column" flexGrow={1} width={0} minWidth={0}>
           <Box><Button key={`pick-${m.host}`} plain onPress={() => set({ picked: isPicked ? '' : m.host })}><Text weight={isPicked ? 'semibold' : 'regular'}>{m.host}</Text></Button></Box>
-          {(worry || (!s && !inGroup)) && <Box paddingLeft={Svg ? 0.75 : 0}><Text size="caption" color={worry ? 'error' : undefined} dimColor={!worry} wrap="truncate-end">{worry?.says ?? (m.isUp ? tr('读取中', 'Reading') : m.state)}</Text></Box>}
+          {(worry || until || (!s && !inGroup)) && <Box paddingLeft={Svg ? 0.75 : 0}><Text size="caption" color={worry ? 'error' : until ? 'warning' : undefined} dimColor={!worry && !until} wrap="truncate-end">{worry?.says ?? (until ? sayMaintenance(until) : m.isUp ? tr('读取中', 'Reading') : m.state)}</Text></Box>}
         </Box>
         {m.isLost && v.isLeader && !isPicked && f.IconButton(`reconnect-${m.host}`, 'refresh', tr(`重新连接 ${m.host}`, `Reconnect ${m.host}`), () => act.reconnect(m.host))}
         {Cell(6, Percent(s?.cpu))}

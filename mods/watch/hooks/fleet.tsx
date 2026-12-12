@@ -10,7 +10,7 @@ import { gb, sayForecast, useOf } from './disk'
 import { timeOf, type Logs } from './logs'
 import { CHECKS } from './probe'
 import { RESTART_MS } from './restart'
-import { isFresh, statusText, worries, type Act, type Machine, type View } from './view'
+import { isFresh, sayMaintenance, statusText, worries, type Act, type Machine, type View } from './view'
 import { isBusy as isBusyNote, t as tr } from './i18n'
 import { drawRoster, MANY } from './roster'
 
@@ -218,6 +218,24 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
   }
 
   // A question for the whole server: Claude picks from fixed read-only checks; each step waits for a press.
+  // 维护：计划内重启、迁移前按一下，到点自己结束。期间不弹通知、容器退出不算异常，代码报错照常记、照常修。
+  const Maintenance = (m: Machine) => {
+    const until = v.maintenance.get(m.host)
+    const Pick = (minutes: number, label: string) => <Button key={`maintain-${m.host}-${minutes}`} label={tr(`${m.host} 维护 ${label}`, `Maintenance on ${m.host} for ${label}`)} plain onPress={() => { void act.maintain(m.host, minutes) }}><Text size="footnote" color="suggestion">{label}</Text></Button>
+    return (
+      <Box columnGap="sm" alignItems="center" width="100%">
+        <Box flexDirection="column" flexGrow={1} width={0} minWidth={0}>
+          {/* 维护中时卡片标题下已经写了“维护中，到几点”，这里不再重复。 */}
+          {!until && <Text size="footnote">{tr('要重启或迁移？先设维护', 'Restarting or moving it? Set maintenance first')}</Text>}
+          <Text size="caption" dimColor>{tr('期间不报警，容器退出不算异常', 'No alerts; containers stopping are not errors')}</Text>
+        </Box>
+        {until
+          ? <Button key={`maintain-${m.host}-0`} label={tr(`结束 ${m.host} 的维护`, `End maintenance on ${m.host}`)} onPress={() => { void act.maintain(m.host, 0) }}>{tr('结束维护', 'End')}</Button>
+          : [Pick(30, tr('30 分钟', '30 min')), Pick(60, tr('1 小时', '1 hour')), Pick(120, tr('2 小时', '2 hours'))]}
+      </Box>
+    )
+  }
+
   const Ask = (m: Machine) => {
     const p = v.probes.get(m.host)
     const key = (what: string) => `probe-${what}-${m.host}`
@@ -334,6 +352,7 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     const others: Container[] = m.boxes.filter(b => b.source).map(b => ({ name: b.name, image: b.source!.ref, isRunning: b.isUp, isUnhealthy: false, status: b.state, id: '', cpu: null, was: 0, memory: '' }))
     const off = s?.containers.filter(c => !c.isRunning) ?? []
     const worry = worryOf(m)
+    const until = v.maintenance.get(m.host)
     const advice = v.incidents.find(i => i.finding.kind === 'exit' && i.places.some(p => m.boxes.some(b => !b.isUp && p === `${m.host}/${b.name}`)))
     const [color, key] = colors(m)
     const isNew = isFresh(v, m.statsAt)
@@ -344,7 +363,7 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
           {Svg ? <Svg source={dottedSvg('server', 34, !m.isUp, color)} width={34 + ROOM} height={34 + ROOM} alt={worry ? worry.says : m.state} /> : <Text color={key}>●</Text>}
           <Box flexDirection="column" flexGrow={1} width={0} minWidth={0}>
             <Button key={`machine-${m.host}`} plain onPress={fold}><Text weight="semibold" wrap="truncate-end">{m.host}</Text></Button>
-            <Box paddingLeft={Svg ? 0.75 : 0}>{worry && Svg ? Chip(worry.says, ICON_COLOR.no) : <Text size="footnote" dimColor={!worry} color={worry ? 'error' : undefined}>{worry?.says ?? v.notes.get(m.host) ?? (s ? (s.containers.length === 0 ? tr('没有容器，只看整机', 'No containers; the machine only') : tr(`${on.length} 个运行中`, `${on.length} running`)) : m.isUp ? tr('读取中', 'Reading') : m.state)}</Text>}</Box>
+            <Box paddingLeft={Svg ? 0.75 : 0}>{worry && Svg ? Chip(worry.says, ICON_COLOR.no) : <Text size="footnote" dimColor={!worry && !until} color={worry ? 'error' : until ? 'warning' : undefined}>{worry?.says ?? (until ? sayMaintenance(until) : null) ?? v.notes.get(m.host) ?? (s ? (s.containers.length === 0 ? tr('没有容器，只看整机', 'No containers; the machine only') : tr(`${on.length} 个运行中`, `${on.length} running`)) : m.isUp ? tr('读取中', 'Reading') : m.state)}</Text>}</Box>
           </Box>
           {/* The dials and the buttons keep together, apart from the name. */}
           <Box columnGap="sm" alignItems="center" flexShrink={0}>
@@ -372,6 +391,7 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
         {open && others.length > 0 && <Box flexDirection="column" width="100%"><Text dimColor size="caption" weight="semibold">{tr('服务和日志文件', 'Services and log files')}</Text>{others.map(c => Row(m, c))}</Box>}
         {open && off.length > 0 && Disclosure(`stopped-${m.host}`, v.openStopped.has(m.host), tr(`已停止 ${off.length}`, `${off.length} stopped`), () => act.unfoldStopped(m.host), true)}
         {open && v.openStopped.has(m.host) && <Box flexDirection="column" width="100%">{off.slice(0, STOPPED_SHOWN).map(c => Row(m, c))}</Box>}
+        {open && Maintenance(m)}
         {open && m.isUp && Ask(m)}
       </Box>
     )

@@ -76,6 +76,8 @@ export type View = Readonly<{
   // A question asked of a server, by its name, and how far it got.
   probes: ReadonlyMap<string, Probe>
   muted: readonly string[]
+  // 维护中的服务器，以及到什么时候结束（maintenance.ts）。它们不进“需要你看”，也不参与同组比较。
+  maintenance: ReadonlyMap<string, number>
   // What happens in a few seconds unless it is taken back.
   pending: ReadonlyMap<number, Readonly<{ kind: Kind; left: number }>>
   busy: ReadonlyMap<number, string>
@@ -113,6 +115,8 @@ export type Act = Readonly<{
   reconnect: (host: string) => void
   pause: () => unknown
   quiet: () => unknown
+  // 进入或结束维护：host 为 null 是全部服务器，minutes 为 0 是提前结束。
+  maintain: (host: string | null, minutes: number) => unknown
   // Not merged by itself after all; and a project's small fixes merged without a press, or not.
   keep: (id: number) => unknown
   auto: (repo: string) => unknown
@@ -128,6 +132,12 @@ export const hostsOf = (i: Incident) => new Set(i.places.map(p => p.split('/')[0
 
 const HOUR_MS = 60 * 60_000
 const two = (n: number) => String(n).padStart(2, '0')
+/** 服务器卡片和列表上的“维护中，到 15:30”。 */
+export function sayMaintenance(until: number): string {
+  const d = new Date(until)
+  const hm = `${two(d.getHours())}:${two(d.getMinutes())}`
+  return t(`维护中，到 ${hm}`, `Maintenance until ${hm}`)
+}
 // Just now, minutes ago, the time today, else the day.
 export function clock(at: string, now: number): string {
   const d = new Date(at)
@@ -233,9 +243,10 @@ export function openedOf(v: Pick<View, 'incidents' | 'project'>, chosen: number 
 type Reason = Readonly<{ key: string; label: string; says: string }>
 type Worry = Readonly<{ machine: Machine; says: string; isLost: boolean; reasons: readonly Reason[] }>
 const FULL = { disk: 90, memory: 95, days: 7 }
-export function worries(v: Pick<View, 'machines' | 'isPaused'>): Worry[] {
+export function worries(v: Pick<View, 'machines' | 'isPaused'> & Partial<Pick<View, 'maintenance'>>): Worry[] {
   if (v.isPaused) return []
-  return v.machines.flatMap((machine): Worry[] => {
+  const watched = v.machines.filter(m => !v.maintenance?.has(m.host))
+  return watched.flatMap((machine): Worry[] => {
     if (machine.isLost) {
       const says = t('连不上，会自动重试', 'cannot be reached, retrying')
       return [{ machine, says, isLost: true, reasons: [{ key: 'lost', label: t('连不上，会自动重试', 'Cannot be reached, retrying'), says }] }]
@@ -253,7 +264,7 @@ export function worries(v: Pick<View, 'machines' | 'isPaused'>): Worry[] {
       ...(isMemoryFull ? [{ key: 'memory', label: t('内存快满了', 'Memory nearly full'), says: t(`内存用了 ${Math.round(stats!.memory)}%`, `memory ${Math.round(stats!.memory)}% used`) }] : []),
       ...(pinned ? [{ key: 'cpu', label: t('CPU 持续满载', 'CPU pinned'), says: t(`CPU ${PINNED_MINUTES} 分钟都在 ${Math.round(pinned)}% 以上`, `CPU above ${Math.round(pinned)}% for ${PINNED_MINUTES} minutes`) }] : []),
       // 跟同组比明显偏高的，上面按绝对值说过的那项不再说。
-      ...peerSays(machine, v.machines, new Set([...(isDiskFull ? ['disk'] as const : []), ...(isMemoryFull ? ['memory'] as const : []), ...(pinned ? ['cpu'] as const : [])]))
+      ...peerSays(machine, watched, new Set([...(isDiskFull ? ['disk'] as const : []), ...(isMemoryFull ? ['memory'] as const : []), ...(pinned ? ['cpu'] as const : [])]))
         .map(p => ({ key: `peer:${p.metric}`, label: t(`${metricName(p.metric)}比同组高很多`, `${metricName(p.metric)} well above its group`), says: p.says })),
     ]
     return reasons.length > 0 ? [{ machine, says: reasons.map(r => r.says).join(t('，', ', ')), isLost: false, reasons }] : []

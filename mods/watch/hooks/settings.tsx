@@ -44,6 +44,10 @@ export function drawSettings(ui: Ui, _svg: Svg | undefined, v: View, act: Act): 
       {projects.map(p => Row(nameOf(p), v.autoMerge.includes(p) ? trustOf(p, v.incidents, v, v.now).says : p, Switch(`set-auto-${p}`, v.autoMerge.includes(p), t(`${nameOf(p)} 自动合并`, `Auto-merge for ${nameOf(p)}`), () => act.auto(p))))}
       {Row(t('操作记录', 'Activity record'), t('合并、重启、发给 Claude 的内容都有记录', 'Merges, restarts and what went to Claude, all on record'), <Button key="fold-audit" label={t('看看操作记录', 'See the record')} plain onPress={() => act.fold('audit')}><Text color="suggestion">{t('看看', 'See')}</Text></Button>)}
       {Row(t('Scout 介绍', 'About Scout'), t('第一次打开时的那页', 'The page shown the first time'), <Button key="fold-welcome" label={t('看看介绍', 'See the introduction')} plain onPress={() => act.fold('welcome')}><Text color="suggestion">{t('看看', 'See')}</Text></Button>)}
+      {v.machines.length > 1 && Row(t('维护时段', 'Maintenance'), v.maintenance.size > 0 ? t(`${v.maintenance.size} 台维护中。单台在服务器卡片里设`, `${v.maintenance.size} under maintenance. One server: on its card`) : t('全部服务器 1 小时不弹通知，容器退出不算异常；单台在服务器卡片里设', 'All servers: an hour without notifications, containers stopping not errors. One server: on its card'),
+        v.maintenance.size > 0
+          ? <Button key="set-maintain-0" label={t('结束全部维护', 'End all maintenance')} plain onPress={() => { void act.maintain(null, 0) }}><Text color="suggestion">{t('全部结束', 'End all')}</Text></Button>
+          : <Button key="set-maintain-60" label={t('全部服务器维护 1 小时', 'Maintenance on all servers for an hour')} plain onPress={() => { void act.maintain(null, 60) }}><Text color="suggestion">{t('全部 1 小时', 'All, 1 hour')}</Text></Button>)}
       {Row(t('监听全部服务器', 'Watch all servers'), v.isPaused ? t('已暂停：不读日志、不开始新修复，打开后接着读', 'Paused: no logs read, no new fixes; turning it on reads on') : t('关掉就暂停：不读日志、不开始新修复', 'Off pauses it: no logs read, no new fixes'), Switch('set-pause', !v.isPaused, t('监听', 'Watching'), act.pause))}
     </Box>,
   ]
