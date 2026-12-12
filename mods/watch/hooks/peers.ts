@@ -14,7 +14,7 @@ const MIN_GROUP = 3
 const GAP = 30
 const FLOOR = 60
 
-type Metric = 'cpu' | 'memory' | 'disk'
+export type Metric = 'cpu' | 'memory' | 'disk'
 const NAMES: Record<Metric, readonly [string, string]> = { cpu: ['CPU', 'CPU'], memory: ['内存', 'memory'], disk: ['磁盘', 'disk'] }
 
 const mean = (all: readonly number[]) => all.reduce((a, b) => a + b, 0) / all.length
@@ -42,7 +42,7 @@ export function cpuPinned(s: Stats): number | null {
  * skip 是已经因为绝对值报过的指标（磁盘满、内存满、CPU 满载），不重复说。
  * 同组只算连得上、有数字的机器；组太小、或别人没有数字时不比，宁可不说也不乱说。
  */
-export function peerSays(machine: Machine, all: readonly Machine[], skip: ReadonlySet<Metric>): string[] {
+export function peerSays(machine: Machine, all: readonly Machine[], skip: ReadonlySet<Metric>): { metric: Metric; says: string }[] {
   const s = machine.stats
   if (!s) return []
   const group = prefixOf(machine.host)
@@ -56,8 +56,10 @@ export function peerSays(machine: Machine, all: readonly Machine[], skip: Readon
     const usual = median(theirs)
     if (mine < FLOOR || mine - usual < GAP) return []
     const [zh, en] = NAMES[metric]
-    return [t(`${zh} ${Math.round(mine)}%，同组 ${group} 一般 ${Math.round(usual)}%`, `${en} ${Math.round(mine)}%, ${group} servers usually ${Math.round(usual)}%`)]
+    return [{ metric, says: t(`${zh} ${Math.round(mine)}%，同组 ${group} 一般 ${Math.round(usual)}%`, `${en} ${Math.round(mine)}%, ${group} servers usually ${Math.round(usual)}%`) }]
   })
 }
+
+export const metricName = (metric: Metric) => t(...NAMES[metric])
 
 export const PINNED_MINUTES = (RECENT * SAMPLE_SECONDS) / 60

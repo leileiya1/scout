@@ -56,9 +56,10 @@ test('one error on many servers is one row, with each server\'s count and versio
 })
 
 // 四十台：一行总览、每台一格，有问题的带原因排最前，其余一台一行；能搜、能分组，点一台就地展开。
-const forty = async ($: Engine, on: On) => {
+// lost：一直连不上的那几台。
+const forty = async ($: Engine, on: On, lost = ['s-3']) => {
   const many = Array.from({ length: 40 }, (_, n) => target({ host: `s-${n}`, repo: n < 30 ? '/code/shop' : '/code/member' }))
-  const w = world(on, { files: { [`${HOME}/config.json`]: configText(many) }, ssh: { 's-3': Array.from({ length: 99 }, () => []) } })
+  const w = world(on, { files: { [`${HOME}/config.json`]: configText(many) }, ssh: Object.fromEntries(lost.map(host => [host, Array.from({ length: 99 }, () => [])])) })
   w.quiet.push('shop-a @2026-12-04T10:00:00.000000000Z abc1234\n~\n')
   await $.session.start(begin)
   await w.clock.advance(60_000)
@@ -98,6 +99,28 @@ test('forty servers: a count and a square each, trouble first with its reason, o
   await ui.press({ key: 'reconnect-s-3' })
   await w.clock.advance(500)
   expect(w.ssh.filter(s => s.host === 's-3').length).toBe(tries + 1)
+  await ui.unmount()
+})
+
+test('the same trouble on several servers is one row, opened to show which, and the rest is as before', async ($, on) => {
+  const w = await forty($, on, ['s-3', 's-4', 's-5'])
+  const ui = await $.ui.mount(pane('desktop', 45))
+  await ui.press({ key: 'tab-servers' })
+  expect((await ui.find({ key: 'trouble-lost' }))?.text).toContain('连不上，会自动重试 · 3 台')
+  expect(await ui.find(gone('s-3、s-4、s-5'))).toBeDefined()
+  expect(await ui.find({ key: 'pick-s-3' })).toBeUndefined()
+  await ui.press({ key: 'trouble-lost' })
+  for (const host of ['s-3', 's-4', 's-5']) expect(await ui.find({ key: `pick-${host}` })).toBeDefined()
+  const tries = w.ssh.filter(s => s.host === 's-4').length
+  await ui.press({ key: 'reconnect-s-4' })
+  await w.clock.advance(500)
+  expect(w.ssh.filter(s => s.host === 's-4').length).toBe(tries + 1)
+  await ui.press({ key: 'trouble-lost-icon' })
+  expect(await ui.find({ key: 'pick-s-3' })).toBeUndefined()
+  // A search that finds one of them shows it as its own row.
+  await ui.input({ key: 'roster-find', kind: 'change', text: 's-5' })
+  expect(await ui.find({ key: 'trouble-lost' })).toBeUndefined()
+  expect(await ui.find({ key: 'pick-s-5' })).toBeDefined()
   await ui.unmount()
 })
 

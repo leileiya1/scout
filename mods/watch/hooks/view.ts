@@ -4,7 +4,7 @@ import type { Entry } from './audit'
 import type { Found } from './discover'
 import type { Probe } from './probe'
 import { sayForecast } from './disk'
-import { cpuPinned, peerSays, PINNED_MINUTES } from './peers'
+import { cpuPinned, metricName, peerSays, PINNED_MINUTES } from './peers'
 import { sayName, standing, type Incident } from './incidents'
 import type { Advice, Box as Sent } from './ask'
 import type { Forecast } from './disk'
@@ -226,27 +226,53 @@ export function openedOf(v: Pick<View, 'incidents' | 'project'>, chosen: number 
 }
 
 // Servers with something to look at, and why: what is down or full, CPU pinned, or well above the rest of its group.
-type Worry = Readonly<{ machine: Machine; says: string; isLost: boolean }>
+/**
+ * 一台服务器的一条问题。key 相同就是“同一个故障”：多台服务器同 key 时，列表和顶部状态合成一条。
+ * label 是合并后那一行的标题（不带具体数字），says 是这台自己的说法（带数字）。
+ */
+type Reason = Readonly<{ key: string; label: string; says: string }>
+type Worry = Readonly<{ machine: Machine; says: string; isLost: boolean; reasons: readonly Reason[] }>
 const FULL = { disk: 90, memory: 95, days: 7 }
 export function worries(v: Pick<View, 'machines' | 'isPaused'>): Worry[] {
   if (v.isPaused) return []
   return v.machines.flatMap((machine): Worry[] => {
-    if (machine.isLost) return [{ machine, says: t('连不上，会自动重试', 'cannot be reached, retrying'), isLost: true }]
+    if (machine.isLost) {
+      const says = t('连不上，会自动重试', 'cannot be reached, retrying')
+      return [{ machine, says, isLost: true, reasons: [{ key: 'lost', label: t('连不上，会自动重试', 'Cannot be reached, retrying'), says }] }]
+    }
     const { stats } = machine
     const pinned = stats && cpuPinned(stats)
     const isDiskFull = !!stats && stats.disk >= FULL.disk
     const isMemoryFull = !!stats && stats.memory >= FULL.memory
-    const says = [
-      ...machine.boxes.filter(b => !b.isUp).map(b => `${b.name} ${b.state}`),
-      ...(stats?.containers.filter(c => c.isUnhealthy).map(c => t(`${c.name} 不健康`, `${c.name} unhealthy`)) ?? []),
-      ...(isDiskFull ? [t(`磁盘用了 ${Math.round(stats.disk)}%`, `disk ${Math.round(stats.disk)}% full`)] : machine.forecast?.state === 'filling' && machine.forecast.days <= FULL.days ? [t(`磁盘${sayForecast(machine.forecast, 0)}`, `disk ${sayForecast(machine.forecast, 0)}`)] : []),
-      ...(isMemoryFull ? [t(`内存用了 ${Math.round(stats!.memory)}%`, `memory ${Math.round(stats!.memory)}% used`)] : []),
-      ...(pinned ? [t(`CPU ${PINNED_MINUTES} 分钟都在 ${Math.round(pinned)}% 以上`, `CPU above ${Math.round(pinned)}% for ${PINNED_MINUTES} minutes`)] : []),
+    const isFilling = !isDiskFull && machine.forecast?.state === 'filling' && machine.forecast.days <= FULL.days
+    const reasons: Reason[] = [
+      ...machine.boxes.filter(b => !b.isUp).map(b => ({ key: `down:${b.name}`, label: t(`${b.name} 停了`, `${b.name} is down`), says: `${b.name} ${b.state}` })),
+      ...(stats?.containers.filter(c => c.isUnhealthy).map(c => ({ key: `unhealthy:${c.name}`, label: t(`${c.name} 不健康`, `${c.name} unhealthy`), says: t(`${c.name} 不健康`, `${c.name} unhealthy`) })) ?? []),
+      ...(isDiskFull ? [{ key: 'disk', label: t('磁盘快满了', 'Disk nearly full'), says: t(`磁盘用了 ${Math.round(stats.disk)}%`, `disk ${Math.round(stats.disk)}% full`) }] : []),
+      ...(isFilling && machine.forecast?.state === 'filling' ? [{ key: 'disk-soon', label: t('磁盘几天内会满', 'Disk full within days'), says: t(`磁盘${sayForecast(machine.forecast, 0)}`, `disk ${sayForecast(machine.forecast, 0)}`) }] : []),
+      ...(isMemoryFull ? [{ key: 'memory', label: t('内存快满了', 'Memory nearly full'), says: t(`内存用了 ${Math.round(stats!.memory)}%`, `memory ${Math.round(stats!.memory)}% used`) }] : []),
+      ...(pinned ? [{ key: 'cpu', label: t('CPU 持续满载', 'CPU pinned'), says: t(`CPU ${PINNED_MINUTES} 分钟都在 ${Math.round(pinned)}% 以上`, `CPU above ${Math.round(pinned)}% for ${PINNED_MINUTES} minutes`) }] : []),
       // 跟同组比明显偏高的，上面按绝对值说过的那项不再说。
-      ...peerSays(machine, v.machines, new Set([...(isDiskFull ? ['disk'] as const : []), ...(isMemoryFull ? ['memory'] as const : []), ...(pinned ? ['cpu'] as const : [])])),
+      ...peerSays(machine, v.machines, new Set([...(isDiskFull ? ['disk'] as const : []), ...(isMemoryFull ? ['memory'] as const : []), ...(pinned ? ['cpu'] as const : [])]))
+        .map(p => ({ key: `peer:${p.metric}`, label: t(`${metricName(p.metric)}比同组高很多`, `${metricName(p.metric)} well above its group`), says: p.says })),
     ]
-    return says.length > 0 ? [{ machine, says: says.join(t('，', ', ')), isLost: false }] : []
+    return reasons.length > 0 ? [{ machine, says: reasons.map(r => r.says).join(t('，', ', ')), isLost: false, reasons }] : []
   })
+}
+
+/**
+ * 把有问题的服务器按“同一个故障”分组：以每台的第一条问题为准，所以一台只出现在一组里，不会重复。
+ * 组的顺序按传入顺序里第一次出现的位置，调用方先排好序（比如最严重的在前）即可。
+ */
+export function sameTrouble(worried: readonly Worry[]): { key: string; label: string; worries: Worry[] }[] {
+  const groups = new Map<string, { key: string; label: string; worries: Worry[] }>()
+  for (const w of worried) {
+    const first = w.reasons[0]!
+    const group = groups.get(first.key) ?? { key: first.key, label: first.label, worries: [] }
+    group.worries.push(w)
+    groups.set(first.key, group)
+  }
+  return [...groups.values()]
 }
 
 // Docker's "Up 3 weeks (healthy)" and "Exited (137) 2 days ago", in Chinese.
@@ -271,7 +297,9 @@ export function headline(v: View): { mark: string; color: string; text: string }
   const worried = worries(v)
   if (v.problem) return { mark: '▲', color: 'error', text: v.problem }
   if (v.isPaused) return { mark: '■', color: 'warning', text: t('已暂停', 'Paused') }
-  if (worried.length > 0) return { mark: '▲', color: 'error', text: worried.length > 1 ? t(`${worried.length} 台服务器有问题`, `${worried.length} servers need a look`) : `${worried[0]!.machine.host} ${worried[0]!.says}` }
+  // 多台是同一个故障时直接说是什么（“连不上，会自动重试：12 台”），比“12 台服务器有问题”有用。
+  const same = sameTrouble(worried)
+  if (worried.length > 0) return { mark: '▲', color: 'error', text: worried.length === 1 ? `${worried[0]!.machine.host} ${worried[0]!.says}` : same.length === 1 ? t(`${same[0]!.label}：${worried.length} 台`, `${same[0]!.label}: ${worried.length} servers`) : t(`${worried.length} 台服务器有问题`, `${worried.length} servers need a look`) }
   if (yours.length > 0) return { mark: '◆', color: 'warning', text: t(`${yours.length} 个等你处理`, `${yours.length} waiting for you`) }
   if (v.machines.length === 0) return { mark: '○', color: 'inactive', text: t('还没有连接服务器', 'No server connected yet') }
   if (working.length > 0) return { mark: '●', color: 'suggestion', text: t(`正在处理 ${working.length} 个异常`, `Handling ${working.length} error${working.length === 1 ? '' : 's'}`) }

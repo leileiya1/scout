@@ -5,7 +5,7 @@ import { cellsSvg } from './art'
 import type { makeFleet } from './fleet'
 import { LIT, ROW, WIDE } from './look'
 import { prefixOf } from './peers'
-import { nameOf, type Act, type Machine, type Roster, type View } from './view'
+import { nameOf, sameTrouble, type Act, type Machine, type Roster, type View } from './view'
 import { t as tr } from './i18n'
 
 type Ui = ElementTable
@@ -88,10 +88,13 @@ export function drawRoster(ui: Ui, Svg: Svg | undefined, v: View, columns: numbe
       {hasCount && Cell(8, <Text dimColor size="caption">{tr('容器', 'Running')}</Text>)}
     </Box>
   )
-  const Row = (m: Machine) => {
+  // inGroup：在合并的那一组里画时，组标题已经说过的那条不再重复，只留这台自己多出来的信息（如退出码）。
+  const Row = (m: Machine, inGroup?: Readonly<{ label: string }>) => {
     // 窄屏时选中的那台就地展开成卡片。
     if (!isBeside && m === picked) return f.Card(m, true)
-    const worry = f.worryOf(m)
+    const whole = f.worryOf(m)
+    const says = whole?.reasons.filter((r, n) => !(inGroup && n === 0 && r.says.toLowerCase() === inGroup.label.toLowerCase())).map(r => r.says).join(tr('，', ', '))
+    const worry = whole && says ? { says } : undefined
     const s = m.isUp ? m.stats : null
     const isPicked = m === picked
     return (
@@ -99,7 +102,7 @@ export function drawRoster(ui: Ui, Svg: Svg | undefined, v: View, columns: numbe
         <Text color={f.colors(m)[1]}>●</Text>
         <Box flexDirection="column" flexGrow={1} width={0} minWidth={0}>
           <Box><Button key={`pick-${m.host}`} plain onPress={() => set({ picked: isPicked ? '' : m.host })}><Text weight={isPicked ? 'semibold' : 'regular'}>{m.host}</Text></Button></Box>
-          {(worry || !s) && <Box paddingLeft={Svg ? 0.75 : 0}><Text size="caption" color={worry ? 'error' : undefined} dimColor={!worry} wrap="truncate-end">{worry?.says ?? (m.isUp ? tr('读取中', 'Reading') : m.state)}</Text></Box>}
+          {(worry || (!s && !inGroup)) && <Box paddingLeft={Svg ? 0.75 : 0}><Text size="caption" color={worry ? 'error' : undefined} dimColor={!worry} wrap="truncate-end">{worry?.says ?? (m.isUp ? tr('读取中', 'Reading') : m.state)}</Text></Box>}
         </Box>
         {m.isLost && v.isLeader && !isPicked && f.IconButton(`reconnect-${m.host}`, 'refresh', tr(`重新连接 ${m.host}`, `Reconnect ${m.host}`), () => act.reconnect(m.host))}
         {Cell(6, Percent(s?.cpu))}
@@ -109,6 +112,27 @@ export function drawRoster(ui: Ui, Svg: Svg | undefined, v: View, columns: numbe
       </Box>
     )
   }
+
+  // 多台是同一个故障时合成一行（“连不上，会自动重试 · 12 台”），点开再看是哪几台；只有一台的照常一行。
+  // 选中的那台在组里时，组自动展开，免得选中的看不见。
+  const Trouble = () => sameTrouble(trouble.map(m => f.worryOf(m)!)).flatMap(group => {
+    const members = group.worries.map(w => w.machine)
+    if (members.length === 1) return [Row(members[0]!)]
+    const fold = `trouble-${group.key}`
+    const isOpen = v.folds.has(fold) || members.includes(picked!)
+    const names = members.map(m => m.host).join(tr('、', ', '))
+    return [
+      <Box key={`trouble-row-${group.key}`} columnGap="sm" alignItems="center" width="100%" {...ROW} hover={{ backgroundColor: LIT }}>
+        <Text color={f.colors(members[0]!)[1]}>●</Text>
+        <Box flexDirection="column" flexGrow={1} width={0} minWidth={0}>
+          <Box><Button key={fold} plain onPress={() => act.fold(fold)}><Text weight="semibold">{group.label}</Text><Text dimColor>{tr(` · ${members.length} 台`, ` · ${members.length} servers`)}</Text></Button></Box>
+          {!isOpen && <Box paddingLeft={Svg ? 0.75 : 0}><Text size="caption" dimColor wrap="truncate-end">{names}</Text></Box>}
+        </Box>
+        {f.IconButton(`${fold}-icon`, isOpen ? 'down' : 'right', isOpen ? tr('收起', 'Fold') : tr(`展开这 ${members.length} 台`, `Show these ${members.length}`), () => act.fold(fold))}
+      </Box>,
+      ...(isOpen ? [<Box flexDirection="column" width="100%" paddingLeft={2}>{members.map(m => Row(m, group))}</Box>] : []),
+    ]
+  })
 
   // 分组时每组一个小标题；分页只截“其余”，有问题的不受影响。
   const Rest = () => {
@@ -134,7 +158,7 @@ export function drawRoster(ui: Ui, Svg: Svg | undefined, v: View, columns: numbe
     found.length === 0 && <Text dimColor>{tr(`没有找到“${r.query.trim()}”`, `Nothing matches “${r.query.trim()}”`)}</Text>,
     found.length > 0 && Header(),
     trouble.length > 0 && f.Heading(tr('需要你看', 'Needs your look'), String(trouble.length)),
-    ...trouble.map(Row),
+    ...Trouble(),
     trouble.length > 0 && rest.length > 0 && f.Heading(tr('其余', 'The rest'), String(rest.length)),
     ...Rest(),
   ]
