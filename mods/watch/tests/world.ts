@@ -32,6 +32,8 @@ type Options = {
   files?: Record<string, string>
   // Per server, what each ssh prints before it drops; after the last, ssh stays up and quiet.
   ssh?: Record<string, string[][]>
+  // Per server, what the ssh that stays up prints first, before it goes quiet.
+  stay?: Record<string, string>
   answer?: { outcome: string; summary: string; title?: string } | null
   // "added removed path", a leading + for a new file.
   changed?: string[]
@@ -203,6 +205,7 @@ export function world(on: On, o: Options = {}) {
       seen.ssh.push({ host, script: e.input ?? '' })
       for (const text of mine ?? []) yield out(text)
       if (!mine) {
+        if (o.stay?.[host]) yield out(o.stay[host])
         for (const text of seen.quiet) yield out(text)
         await new Promise(() => {})
       }

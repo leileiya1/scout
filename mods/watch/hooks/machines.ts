@@ -19,8 +19,9 @@ export function machinesOf(c: Config | null, servers: ReadonlyMap<string, Connec
       state: c?.isPaused ? t('已暂停', 'paused') : isUp ? t('已连接', 'connected') : server?.state ?? t('连接中', 'connecting'),
       stats: shown.get(host)?.stats ?? null, statsAt: shown.get(host)?.at ?? 0, forecast: shown.has(host) ? forecast(host) : null,
       boxes: c!.targets.filter(t => t.host === host).map(t => {
-        const state = isUp ? server.readers.get(idOf(t))?.state() ?? 'connecting' : null
-        return { name: t.container, project: t.repo, state: state ? reading(state) : '', isUp: state !== 'stopped' && state !== 'gone', ...(t.source ? { source: t.source } : {}) }
+        const reader = isUp ? server.readers.get(idOf(t)) : undefined
+        const state = isUp ? reader?.state() ?? 'connecting' : null
+        return { name: t.container, project: t.repo, state: state ? reading(state) : '', isUp: state !== 'stopped' && state !== 'gone', commit: reader?.commit() ?? null, ...(t.source ? { source: t.source } : {}) }
       }),
     }
   })

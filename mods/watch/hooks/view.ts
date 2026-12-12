@@ -24,7 +24,8 @@ export type Tab = 'todo' | 'done' | 'servers' | 'events'
  */
 export type Roster = Readonly<{ query: string; sort: 'worst' | 'name'; group: 'none' | 'project' | 'prefix'; shown: number; picked: string }>
 export const ROSTER: Roster = { query: '', sort: 'worst', group: 'none', shown: 40, picked: '' }
-export type Box = Readonly<{ name: string; project: string; state: string; isUp: boolean; source?: Source }>
+// `commit`: what its image says it was built from, while it is watched and connected (versions.ts).
+export type Box = Readonly<{ name: string; project: string; state: string; isUp: boolean; source?: Source; commit?: string | null }>
 export type Machine = Readonly<{ host: string; state: string; isUp: boolean; isLost: boolean; boxes: readonly Box[]; stats: Stats | null; statsAt: number; forecast: Forecast | null }>
 export type View = Readonly<{
   now: number

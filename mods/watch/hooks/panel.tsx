@@ -10,6 +10,7 @@ import { INSET, LIT, ROOMY, ROW, SURFACE, WIDE } from './look'
 import { drawAudit, drawSettings } from './settings'
 import { brokeAfter, fixBehind, sayCause, sayWhere, span, trendOf } from './story'
 import { trustOf } from './trust'
+import { versionSays } from './versions'
 import { drawTimeline } from './timeline'
 import { drawWelcome } from './welcome'
 import { alarm, clock, groups, headline, hostsOf, isFresh, look, nameOf, partsOf, stepsOf, worries, type Act, type Tab, type View } from './view'
@@ -191,9 +192,12 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
   const Story = (i: Incident) => {
     const cause = sayCause(i, v.events)
     const trend = trendOf(i, v.now)
+    // 同一个容器各台版本不一致、报错只出在其中一个版本上时，说出来（versions.ts）。
+    const byVersion = versionSays(i, v.machines, v.incidents)
     return (
       <Box flexDirection="column" rowGap="xs" width="100%">
         {cause && <Box columnGap="xs" alignItems="center" width="100%">{Mark('clock', 14, PAINT.warn)}<Box flexGrow={1} width={0} minWidth={0}><Text size="footnote" weight="semibold">{cause}</Text></Box></Box>}
+        {byVersion && <Box columnGap="xs" alignItems="center" width="100%">{Mark('link', 14, PAINT.warn)}<Box flexGrow={1} width={0} minWidth={0}><Text size="footnote" weight="semibold">{byVersion}</Text></Box></Box>}
         <Box columnGap="sm" alignItems="center" width="100%">
           <Box flexGrow={1} width={0} minWidth={0}><Text size="footnote" dimColor>{[sayWhere(i), tr(`共 ${i.count} 次`, `${i.count} in all`), trend.says].join(' · ')}</Text></Box>
           {Svg && (i.hits?.length ?? 0) > 1 && <Svg source={hitsSvg(trend.perHour, 96, 18, trend.isRising ? PAINT.no : '#8e8e93')} width={96} height={18} alt={tr('最近一天每小时出现的次数', 'How often, each hour of the last day')} />}

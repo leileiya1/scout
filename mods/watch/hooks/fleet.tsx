@@ -13,6 +13,7 @@ import { RESTART_MS } from './restart'
 import { isFresh, sayMaintenance, statusText, worries, type Act, type Machine, type View } from './view'
 import { isBusy as isBusyNote, t as tr } from './i18n'
 import { drawRoster, MANY } from './roster'
+import { sayHosts, spreads, type Spread } from './versions'
 
 type Ui = ElementTable
 type Svg = ElementTable<'desktop'>['Svg']
@@ -431,15 +432,44 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     )
   })
 
-  return { machines, worried, worryOf, colors, percent, Card, grid, Heading, Known, isFirst, IconButton }
+  // 版本：同一个容器在 2 台以上服务器上跑时，各台跑哪个版本。不一致的每个一块列出来，并标出哪个版本上有报错；
+  // 各台一致的收成一行，点开再看。
+  const Versions = (): Child[] => {
+    const all = spreads(machines, v.incidents)
+    if (all.length === 0) return []
+    const mixed = all.filter(x => x.isMixed)
+    const same = all.filter(x => !x.isMixed)
+    const isSameOpen = v.folds.has('versions-same')
+    const Spread = (x: Spread) => (
+      <Box key={`version-${x.name}`} flexDirection="column" width="100%" {...ROW}>
+        <Box columnGap="sm" alignItems="center"><Text size="footnote" weight="semibold">{x.name}</Text>{x.isMixed && <Text size="caption" color="warning">{tr('版本不一致', 'versions differ')}</Text>}</Box>
+        {x.groups.map(g => (
+          <Box columnGap="sm" alignItems="center" width="100%" paddingLeft={2}>
+            <Box width={10} flexShrink={0}><Text size="footnote" mono dimColor={g.version === null} wrap="truncate-end">{g.version ?? tr('版本未知', 'unknown')}</Text></Box>
+            <Box flexGrow={1} width={0} minWidth={0}><Text size="footnote" dimColor wrap="truncate-end">{sayHosts(g.hosts)}</Text></Box>
+            {g.failing.length > 0 && <Text size="caption" color="error">{tr(`${g.failing.length} 台有报错`, `errors on ${g.failing.length}`)}</Text>}
+          </Box>
+        ))}
+      </Box>
+    )
+    return [
+      Heading(tr('版本', 'Versions'), mixed.length > 0 ? tr(`${mixed.length} 个不一致`, `${mixed.length} differ`) : tr('各台一致', 'all the same')),
+      ...mixed.map(Spread),
+      same.length > 0 && Disclosure('versions-same', isSameOpen, tr(`其余 ${same.length} 个各台版本一致`, `${same.length} more, the same everywhere`), () => act.fold('versions-same'), true),
+      ...(isSameOpen ? same.map(Spread) : []),
+    ]
+  }
+
+  return { machines, worried, worryOf, colors, percent, Card, grid, Heading, Known, isFirst, IconButton, Versions }
 }
 
 // 整页：台数少时一台一张卡片，多时换成列表；最后是还没连接的服务器。
 export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number, act: Act, Begin: () => RenderElement): Child[] {
   const { Text } = ui
-  const { machines, worried, worryOf, grid, Heading, Known, isFirst } = makeFleet(ui, Svg, v, columns, act)
+  const { machines, worried, worryOf, grid, Heading, Known, isFirst, Versions } = makeFleet(ui, Svg, v, columns, act)
   return [
     ...(machines.length > MANY ? drawRoster(ui, Svg, v, columns, act, width => makeFleet(ui, Svg, v, width, act)) : grid([...worried.map(w => w.machine), ...machines.filter(m => !worryOf(m))])),
+    ...Versions(),
     v.known.length > 0 && Heading(isFirst ? tr('选一台服务器', 'Pick a server') : tr('其他服务器', 'Other servers')),
     ...Known(),
     v.known.length > 0 && isFirst && <Text dimColor size="footnote">{tr('用你现有的 SSH 密钥，只看不改。以后自动连接。', 'Uses your SSH keys. It looks and changes nothing. It reconnects by itself from then on.')}</Text>,
