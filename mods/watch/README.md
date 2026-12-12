@@ -58,7 +58,7 @@ When a connection fails, Scout says why in plain words: host key not trusted yet
 
 **Asking.** "Ask Claude" about a container's log, or ask a whole server a question ("why is it slow?"). For a server, Claude can only pick from twelve fixed read-only checks (top processes, memory, disk wait, ports, restarts, OOM kills, failed units and the like); you press to run them, see the results with secrets blanked out, and press again to send.
 
-**Less noise.** Notifications only for what needs you, at most every 10 minutes per thing, and "recovered" when it mends. Mute a container from the Activity page, leave an error alone, and get a daily summary at 9 in the morning for what was not worth a notification.
+**Less noise.** Notifications only for what needs you, at most every 10 minutes per thing, one notification for the same thing on several servers, and "recovered" when it mends. Mute a container from the Activity page, leave an error alone, and get a daily summary at 9 in the morning for what was not worth a notification.
 
 **Anywhere.** A row above the prompt in any Claude session while something waits ("Scout · 2 waiting for you · 1 ready to merge"). On the Claude mobile app, a compact panel with the same buttons.
 

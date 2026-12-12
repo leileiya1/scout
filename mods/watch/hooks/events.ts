@@ -189,13 +189,65 @@ export function aloud(e: Event, now: number, told: Map<string, { at: number; lev
 
 export const isMuted = (e: Event, muted: readonly string[]) => e.box !== '' && muted.includes(`${e.host}/${e.box}`)
 
+// --- the same on several servers ---
+
+/** 一个合并中的通知：哪些服务器、从什么时候开始、合并后用哪个 key、单台时先发的那条的 key。 */
+type Same = { hosts: string[]; at: number; first: string }
+type Note = Readonly<{ text: string; title: string; key: string }>
+const SHOW = 5
+const same = new Map<string, Same>()
+
+/**
+ * 把这一批要说的事变成要发的通知：同一个问题在多台服务器上，10 分钟内合成一条。
+ *
+ * “同一个问题”指去掉服务器名后完全一样：同一级别、同一个容器名（或都没有）、同样的话。
+ * 只按完全相同的话合并，所以“磁盘用了 93%”和“磁盘用了 91%”各说各的，不会把一台的数字安到别台头上。
+ * 代码报错的通知本来就按异常一条，不参与合并。
+ *
+ * 第一台照常发（文字和 key 都和以前一样）；同一窗口里来了第二台，就撤掉第一条（cancel），
+ * 改发一条合并的，key 固定为 `same-…`，之后再来的服务器只更新这一条。
+ */
+export function gather(news: readonly Readonly<{ e: Event; key: string }>[], now: number, open: Map<string, Same>): { cancel: string[]; send: Note[] } {
+  const cancel: string[] = []
+  const send: Note[] = []
+  const titleOf = (e: Event) => (e.level === 'good' ? t('Scout · 已恢复', 'Scout · Recovered') : 'Scout')
+  const topics = new Map<string, { e: Event; key: string }[]>()
+  for (const n of news) {
+    if (n.e.incident !== null) {
+      send.push({ text: n.e.text, title: titleOf(n.e), key: n.key })
+      continue
+    }
+    const topic = JSON.stringify([n.e.level, n.e.box, n.e.text])
+    topics.set(topic, [...(topics.get(topic) ?? []), n])
+  }
+  for (const [topic, all] of topics) {
+    const was = open.get(topic)
+    const entry: Same = was && now - was.at < QUIET_MS ? was : { hosts: [], at: now, first: '' }
+    for (const n of all) if (!entry.hosts.includes(n.e.host)) entry.hosts.push(n.e.host)
+    open.set(topic, entry)
+    const e = all[0]!.e
+    if (entry.hosts.length === 1) {
+      entry.first = all[0]!.key
+      send.push({ text: `${e.box ? `${e.host} · ${e.box}` : e.host} ${e.text}`, title: titleOf(e), key: all[0]!.key })
+      continue
+    }
+    if (entry.first) cancel.push(entry.first)
+    entry.first = ''
+    const n = entry.hosts.length
+    const names = entry.hosts.slice(0, SHOW).join(t('、', ', '))
+    const what = e.box ? `${e.box} ${e.text}` : e.text
+    send.push({ text: t(`${what}：${names}${n > SHOW ? ` 等 ${n} 台` : `（${n} 台）`}`, `${what}: ${names}${n > SHOW ? ` and ${n - SHOW} more` : ` (${n} servers)`}`), title: titleOf(e), key: `same-${topic}` })
+  }
+  return { cancel, send }
+}
+
 // `muted`: containers ("host/name") the person asked not to hear about.
 export async function tellAloud($: EngineInterface, fresh: readonly Event[], now: number, muted: readonly string[] = []) {
-  for (const e of fresh) {
-    if (isMuted(e, muted)) continue
+  const news = fresh.filter(e => !isMuted(e, muted)).flatMap(e => {
     const key = aloud(e, now, told)
-    if (!key) continue
-    const where = e.box ? `${e.host} · ${e.box}` : e.host
-    await $.ui.notify(e.incident !== null ? e.text : `${where} ${e.text}`, { title: e.level === 'good' ? t('Scout · 已恢复', 'Scout · Recovered') : 'Scout', key }).catch(() => null)
-  }
+    return key ? [{ e, key }] : []
+  })
+  const { cancel, send } = gather(news, now, same)
+  for (const key of cancel) await $.ui.cancelNotify(key).catch(() => null)
+  for (const n of send) await $.ui.notify(n.text, { title: n.title, key: n.key }).catch(() => null)
 }
