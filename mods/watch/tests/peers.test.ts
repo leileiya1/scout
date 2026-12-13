@@ -7,7 +7,7 @@ setLang('zh')
 
 // cpu 是最近几次的读数（最后一个是当前），memory 和 disk 是当前百分比。
 const server = (host: string, cpu: readonly number[], memory = 40, disk = 50, over: Partial<Machine> = {}): Machine => ({
-  host, state: '已连接', isUp: true, isLost: false, boxes: [], statsAt: 0, forecast: null, checks: [],
+  host, state: '已连接', isUp: true, isLost: false, boxes: [], statsAt: 0, forecast: null, checks: [], certs: [],
   stats: { cores: 4, cpu: cpu.at(-1) ?? null, memory, disk, memoryText: '', diskText: '', memoryLeft: '', diskLeft: '', diskUsed: 0, diskTotal: 0, cpuTrend: cpu, memoryTrend: Array(8).fill(memory), containers: [] },
   ...over,
 })

@@ -15,6 +15,7 @@ import { isBusy as isBusyNote, t as tr } from './i18n'
 import { drawRoster, MANY } from './roster'
 import { sayHosts, spreads, type Spread } from './versions'
 import { makeHealth } from './healthview'
+import { makeCerts } from './certview'
 import { makeHistory } from './historyview'
 import { makeSearch } from './searchview'
 
@@ -38,6 +39,7 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
   const { Box, Text, Button, Input } = ui
   const { IconButton, Mark, Disclosure, Chip } = makeIcons(ui, Svg)
   const Health = makeHealth(ui, Svg, v, act)
+  const Certs = makeCerts(ui, Svg, v, act)
   const History = makeHistory(ui, Svg, v, columns, act)
   const machines = v.machines.filter(m => v.project === '' || m.boxes.some(b => b.project === v.project))
   const worried = worries({ ...v, machines })
@@ -399,6 +401,7 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
         {open && off.length > 0 && Disclosure(`stopped-${m.host}`, v.openStopped.has(m.host), tr(`已停止 ${off.length}`, `${off.length} stopped`), () => act.unfoldStopped(m.host), true)}
         {open && v.openStopped.has(m.host) && <Box flexDirection="column" width="100%">{off.slice(0, STOPPED_SHOWN).map(c => Row(m, c))}</Box>}
         {open && Health(m)}
+        {open && Certs(m)}
         {open && Maintenance(m)}
         {open && m.isUp && Ask(m)}
       </Box>

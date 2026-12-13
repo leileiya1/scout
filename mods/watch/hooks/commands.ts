@@ -2,6 +2,7 @@
 import type { EngineInterface } from 'claude-code'
 import { check } from './connect'
 import { MOST_CHECKS, parseCheck, readProbe, sayTry, tryScript, usageOfHealth } from './health'
+import { labelOf, MOST_SITES, parseSite, readCert, sayLeft, tryCertScript, usageOfCert } from './cert'
 import { allHosts, idOf, parseAdd, sshArgv, usage, type Config } from './targets'
 import { t } from './i18n'
 
@@ -27,6 +28,7 @@ export async function edit($: EngineInterface, args: string, current: Config, us
     return { text: t(`已移除 ${host}/${container}`, `Removed ${host}/${container}`), next: { ...current, targets: left } }
   }
   if (verb === 'health') return health($, args.trim().slice(6).trim(), current)
+  if (verb === 'cert') return cert($, args.trim().slice(4).trim(), current)
   if (verb === 'check') {
     if (current.targets.length === 0) return { text: t(`还没有监听任何容器。用法：${usage()}`, `Nothing is watched yet. Usage: ${usage()}`) }
     const results = await Promise.all(current.targets.map(async x => {
@@ -59,6 +61,31 @@ async function health($: EngineInterface, rest: string, current: Config): Promis
   }
 }
 
+// 证书提醒：和健康检查一样只加在已连接的服务器上；加之前先读一次，当场说还有几天。读不到也照加（可能端口还没开）。
+async function cert($: EngineInterface, rest: string, current: Config): Promise<Answer> {
+  const [first = '', host = '', what = ''] = rest.split(/\s+/)
+  if (first === 'remove') {
+    const s = parseSite(`${host} ${what}`)
+    const left = current.certs.filter(c => !s || c.host !== s.host || labelOf(c) !== labelOf(s))
+    if (!s || left.length === current.certs.length) return { text: t(`没有这个证书提醒。${usageOfCert()}`, `No such certificate reminder. ${usageOfCert()}`) }
+    return { text: t(`已删除证书提醒 ${host}/${labelOf(s)}`, `Removed certificate reminder ${host}/${labelOf(s)}`), next: { ...current, certs: left } }
+  }
+  const s = parseSite(rest)
+  if (!s) return { text: t(`写法不对。用法：${usageOfCert()}`, `That is not how it goes. Usage: ${usageOfCert()}`) }
+  if (!allHosts(current).includes(s.host)) return { text: t(`${s.host} 还没连接，先在面板里连接它`, `${s.host} is not connected; connect it in the panel first`) }
+  if (current.certs.filter(c => c.host === s.host && labelOf(c) !== labelOf(s)).length >= MOST_SITES) return { text: t(`${s.host} 上已经有 ${MOST_SITES} 个证书提醒了`, `${s.host} has ${MOST_SITES} certificate reminders already`) }
+  const tried = await $.process.run(sshArgv(s.host), { stdin: tryCertScript(s), timeoutMs: 30_000 }).catch(() => null)
+  const r = tried?.exitCode === 0 ? readCert(tried.stdout.trim().split('\n').at(-1) ?? '') : null
+  const said = !r ? t('没读成，服务器没回话', 'could not read: the server did not answer')
+    : r.isNoOpenssl ? t('服务器上没有 openssl，读不了', 'no openssl on the server')
+      : r.until === null ? t('现在读不到证书：连不上，或这个端口不是 HTTPS', 'no certificate now: unreachable, or not HTTPS on this port')
+        : `${sayLeft(r.until, await $.clock.now())}${r.issuer ? t(`，${r.issuer} 签发`, `, issued by ${r.issuer}`) : ''}`
+  return {
+    text: t(`已添加证书提醒 ${s.host}/${labelOf(s)}：${said}。之后每 6 小时读一次，剩 14 天和 3 天时提醒`, `Added certificate reminder ${s.host}/${labelOf(s)}: ${said}. Read every 6 hours; you hear at 14 and 3 days left.`),
+    next: { ...current, certs: [...current.certs.filter(c => c.host !== s.host || labelOf(c) !== labelOf(s)), s] },
+  }
+}
+
 type Doers = Readonly<{
   status: () => Promise<string>
   write: (next: Config) => Promise<void>
@@ -82,5 +109,5 @@ export async function answer($: EngineInterface, args: string, current: Config |
     const id = Number(first?.replace('#', ''))
     return (await doers.retry(id)) ? t(`#${id} 已重新排队`, `#${id} is queued again.`) : t('只能在负责监听的窗口里重试没修好、只分析过、已关闭或已撤销的异常。用法：/scout retry <编号>', 'Only the window that listens can retry, and only an error that failed, was analysed, closed or undone. Usage: /scout retry <number>')
   }
-  return t('add / remove / check / health / pause / resume / retry / panel，留空看状态', 'add / remove / check / health / pause / resume / retry / panel, or nothing for the status')
+  return t('add / remove / check / health / cert / pause / resume / retry / panel，留空看状态', 'add / remove / check / health / cert / pause / resume / retry / panel, or nothing for the status')
 }

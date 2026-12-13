@@ -124,14 +124,14 @@ async function reconcile($: EngineInterface) {
   problem = next ? '' : t('~/.aiops-watch/config.json 格式不对，已停止监听', '~/.aiops-watch/config.json is not valid; watching stopped')
   config = next
   setLang(next?.lang)
-  const wanted = new Map(next && !next.isPaused ? allHosts(next).map(host => [host, { targets: next.targets.filter(t => t.host === host), checks: next.checks.filter(c => c.host === host) }]) : [])
+  const wanted = new Map(next && !next.isPaused ? allHosts(next).map(host => [host, { targets: next.targets.filter(t => t.host === host), checks: next.checks.filter(c => c.host === host), sites: next.certs.filter(c => c.host === host) }]) : [])
   for (const [host, server] of [...servers]) {
     const w = wanted.get(host)
-    if (!w || signatureOf(w.targets, w.checks) !== server.signature) stopServer(host)
+    if (!w || signatureOf(w.targets, w.checks, w.sites) !== server.signature) stopServer(host)
   }
-  for (const [host, { targets, checks }] of wanted) {
+  for (const [host, { targets, checks, sites }] of wanted) {
     if (servers.has(host)) continue
-    servers.set(host, watch($, host, targets, checks, listening($)))
+    servers.set(host, watch($, host, targets, checks, sites, listening($)))
   }
   await save($)
 }
@@ -350,7 +350,7 @@ export const register: Register = on => {
     if (await $.env.get('AIOPS_WATCH_CHILD')) return next(e)
     home = (await $.env.get('AIOPS_WATCH_HOME')) ?? `${await $.env.get('HOME')}/.aiops-watch`
     setLang(parseConfig(await readText($, `${home}/config.json`))?.lang)
-    await $.command.register({ name: 'scout', description: t('服务异常监听：add / remove / check / health / pause / resume / retry / panel，留空看状态', 'Watch servers and fix their errors: add / remove / check / health / pause / resume / retry / panel, or nothing for the status') })
+    await $.command.register({ name: 'scout', description: t('服务异常监听：add / remove / check / health / cert / pause / resume / retry / panel，留空看状态', 'Watch servers and fix their errors: add / remove / check / health / cert / pause / resume / retry / panel, or nothing for the status') })
     const started = await next(e)
     // A script's `claude -p` has nobody to show anything, and would be gone in the middle of a fix.
     const isSeen = e.isInteractive || (await $.session.surfaces()).length > 0 || (await $.env.get('AIOPS_WATCH_HOME')) !== undefined
@@ -483,6 +483,14 @@ export const register: Register = on => {
         notes.set(`health-${host}`, t('正在试这个地址…', 'Trying the address…'))
         redraw()
         notes.set(`health-${host}`, await command($, `health ${host} ${text.trim()}`))
+        redraw()
+      },
+      // 和 /scout cert 走同一条路；添加时先读一次，结果写在输入框下面。
+      cert: async (host, what, text) => {
+        if (what === 'remove') return command($, `cert remove ${host} ${text}`)
+        notes.set(`cert-${host}`, t('正在读这个域名的证书…', 'Reading the certificate…'))
+        redraw()
+        notes.set(`cert-${host}`, await command($, `cert ${host} ${text.trim()}`))
         redraw()
       },
       claim: () => claim($),

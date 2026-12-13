@@ -74,6 +74,8 @@ type Options = {
   surfaces?: RenderSurface[]
   env?: Record<string, string>
   fails?: (argv: readonly string[]) => boolean
+  // 添加证书提醒时那次试读，服务器回什么。
+  cert?: string
   // 日志搜索：每台服务器回什么（输出，退出码）。
   search?: Record<string, readonly [string, number?]>
 }
@@ -139,6 +141,10 @@ export function world(on: On, o: Options = {}) {
       if (e.init?.stdin?.includes('%{http_code}')) {
         seen.ssh.push({ host: a.at(-2)!, script: e.init.stdin })
         return done(o.health ?? '')
+      }
+      if (e.init?.stdin?.includes('openssl s_client')) {
+        seen.ssh.push({ host: a.at(-2)!, script: e.init.stdin })
+        return done(o.cert ?? '')
       }
       if (e.init?.stdin?.includes('grep -n -F -i')) {
         seen.ssh.push({ host: a.at(-2)!, script: e.init.stdin })

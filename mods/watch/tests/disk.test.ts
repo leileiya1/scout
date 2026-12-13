@@ -48,7 +48,7 @@ test('what docker system df says, in the units people read', () => {
 
 test('a week to full is on the timeline once, a day to full again, red', () => {
   const j = createJournal([])
-  const m = (forecast: Machine['forecast']): Machine => ({ host: 'lab', state: '', isUp: true, isLost: false, boxes: [], stats: null, statsAt: 0, forecast, checks: [] })
+  const m = (forecast: Machine['forecast']): Machine => ({ host: 'lab', state: '', isUp: true, isLost: false, boxes: [], stats: null, statsAt: 0, forecast, checks: [], certs: [] })
   j.see([m({ state: 'learning', readyAt: NOW })], [], NOW)
   expect(j.see([m({ state: 'filling', days: 30 })], [], NOW + 1)).toEqual([])
   expect(j.see([m({ state: 'filling', days: 6 })], [], NOW + 2).map(e => [e.level, e.text])).toEqual([['warn', '磁盘按现在的速度约 6 天后写满']])

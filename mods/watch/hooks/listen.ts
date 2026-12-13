@@ -5,6 +5,7 @@ import { record, sayName, type Book } from './incidents'
 import { createReader, type Finding } from './log'
 import { inMaintenance } from './maintenance'
 import { createHealth, type Check } from './health'
+import { createCerts, type Site } from './cert'
 import { createSampler } from './metrics'
 import { idOf, sshArgv, watchScript, type Config, type Target } from './targets'
 import { t } from './i18n'
@@ -14,7 +15,7 @@ const RETRY_MS = [2_000, 5_000, 15_000, 60_000, 300_000]
 
 type Reader = ReturnType<typeof createReader>
 /** 一台服务器的连接。`signature` 是它要看的容器和健康检查，变了就停掉重连。`health` 跨重连保留。 */
-export type Server = { signature: string; state: string; failures: number; readers: Map<string, Reader>; sampler: ReturnType<typeof createSampler>; health: ReturnType<typeof createHealth>; isStopped: boolean; stop: () => void; wake: () => void }
+export type Server = { signature: string; state: string; failures: number; readers: Map<string, Reader>; sampler: ReturnType<typeof createSampler>; health: ReturnType<typeof createHealth>; certs: ReturnType<typeof createCerts>; isStopped: boolean; stop: () => void; wake: () => void }
 
 /**
  * 监听要用到的外部状态和回调。用函数取值，因为 register.ts 会整体换掉记录本和配置（换窗口监听、改配置时）。
@@ -35,22 +36,22 @@ export type Listening = Readonly<{
 let missed = 0
 
 /** 开始监听一台服务器，返回它的连接；出了意外只把状态写成“监听出错”，不抛出。 */
-export function watch($: EngineInterface, host: string, targets: readonly Target[], checks: readonly Check[], l: Listening): Server {
-  const me: Server = { signature: signatureOf(targets, checks), state: t('连接中', 'connecting'), failures: 0, readers: new Map(), sampler: createSampler(), health: createHealth(checks), isStopped: false, stop: () => {}, wake: () => {} }
-  follow($, host, targets, checks, me, l).catch(() => { me.state = t('监听出错，已停止', 'watching failed and stopped') })
+export function watch($: EngineInterface, host: string, targets: readonly Target[], checks: readonly Check[], sites: readonly Site[], l: Listening): Server {
+  const me: Server = { signature: signatureOf(targets, checks, sites), state: t('连接中', 'connecting'), failures: 0, readers: new Map(), sampler: createSampler(), health: createHealth(checks), certs: createCerts(sites), isStopped: false, stop: () => {}, wake: () => {} }
+  follow($, host, targets, checks, sites, me, l).catch(() => { me.state = t('监听出错，已停止', 'watching failed and stopped') })
   return me
 }
 
 /** 连接要看的东西：reconcile 拿配置算一遍，和 Server.signature 不同就重连。 */
-export const signatureOf = (targets: readonly Target[], checks: readonly Check[]) => JSON.stringify({ targets, checks })
+export const signatureOf = (targets: readonly Target[], checks: readonly Check[], sites: readonly Site[]) => JSON.stringify({ targets, checks, sites })
 
-async function follow($: EngineInterface, host: string, targets: readonly Target[], checks: readonly Check[], me: Server, l: Listening) {
+async function follow($: EngineInterface, host: string, targets: readonly Target[], checks: readonly Check[], sites: readonly Site[], me: Server, l: Listening) {
   while (!me.isStopped) {
     const cursors = l.book().cursors
     me.readers = new Map(targets.map(t => [idOf(t), createReader(t.root, cursors[idOf(t)])]))
     const began = await $.clock.now()
     me.state = t('连接中', 'connecting')
-    const ssh = $.process.spawn({ argv: sshArgv(host), input: watchScript(targets, cursors, checks) })
+    const ssh = $.process.spawn({ argv: sshArgv(host), input: watchScript(targets, cursors, checks, sites) })
     me.stop = () => void ssh.return({ code: null, signal: null })
     let beats = 0
     try {
@@ -87,6 +88,11 @@ async function follow($: EngineInterface, host: string, targets: readonly Target
           // 健康检查的结果：状态变了才值得重画，refresh 会比较着决定。
           if (line.startsWith('=c ')) {
             if (me.health.read(line, await $.clock.now())) await l.refresh()
+            continue
+          }
+          // 证书的到期日：几小时才读一次，读到就重画。
+          if (line.startsWith('=t ')) {
+            if (me.certs.read(line)) await l.refresh()
             continue
           }
           if (line.startsWith('=')) {

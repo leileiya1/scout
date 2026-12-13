@@ -9,6 +9,7 @@ import { fixBehind, kindOf, sayCause } from './story'
 import { t } from './i18n'
 import type { Stats } from './metrics'
 import { sayHealth, sayTrouble } from './health'
+import { labelOf, sayDate, sayDue, stageOf as certStage, type Stage } from './cert'
 import type { Machine } from './view'
 
 export type Level = 'bad' | 'warn' | 'good' | 'info'
@@ -32,7 +33,7 @@ type Usual = Readonly<{ mean: number; n: number; isHigh: boolean; at: number }>
 // Half an hour of measures before anything counts as unusual; after that, about the last hour weighs most.
 const LEARN = 120
 const WEIGH = 240
-type Seen = { isLost: boolean; days: number | null; disk: number; memory: number; cpu: Usual; checks: Map<string, string>; boxes: Map<string, { isRunning: boolean; isUnhealthy: boolean; uptime: number | null; id: string }> | null }
+type Seen = { isLost: boolean; days: number | null; disk: number; memory: number; cpu: Usual; checks: Map<string, string>; certs: Map<string, Stage>; boxes: Map<string, { isRunning: boolean; isUnhealthy: boolean; uptime: number | null; id: string }> | null }
 
 export function readEvents(text: string | null, now: number): Event[] {
   try {
@@ -82,6 +83,27 @@ export function createJournal(saved: Event[]) {
     return seen
   }
 
+  // 证书：进入“两周内”“三天内”“已过期”各说一次，换了新证书说一声。还没读到的沿用上次的结论。
+  // 重启 Claude 后内存里的结论没了，所以再查一遍三天内的记录：同一张证书同一个阶段说过就不再说，免得每次打开都提醒一遍。
+  function seeCerts(out: Event[], m: Machine, was: Map<string, Stage> | undefined, now: number): Map<string, Stage> {
+    const seen = new Map<string, Stage>()
+    for (const c of m.certs) {
+      const name = labelOf(c)
+      const [before, stage] = [was?.get(name), certStage(c, now)]
+      if (stage) seen.set(name, stage)
+      else if (before) seen.set(name, before)
+      if (!stage || stage === before) continue
+      if (stage === 'ok') {
+        if (before) add(out, now, 'good', m.host, name, 'cert-renewed', t(`换了新证书，有效到 ${sayDate(c.until!)}`, `renewed, valid until ${sayDate(c.until!)}`))
+        continue
+      }
+      const kind = `cert-${stage}`
+      if (events.some(e => e.host === m.host && e.box === name && e.kind === kind)) continue
+      add(out, now, stage === 'soon' ? 'warn' : 'bad', m.host, name, kind, sayDue(c, now))
+    }
+    return seen
+  }
+
   function seeMachine(out: Event[], m: Machine, now: number) {
     const was = machines.get(m.host)
     const s = m.isUp ? m.stats : null
@@ -90,7 +112,8 @@ export function createJournal(saved: Event[]) {
     const usual = was?.cpu ?? { mean: 0, n: 0, isHigh: false, at: 0 }
     const cpu = s && s.cpu !== null && m.statsAt !== usual.at ? seeCpu(out, m.host, s, usual, now, m.statsAt) : usual
     const checks = seeChecks(out, m, was?.checks, now)
-    machines.set(m.host, { isLost: m.isLost, days: days ?? was?.days ?? null, disk: s?.disk ?? was?.disk ?? 0, memory: s?.memory ?? was?.memory ?? 0, cpu, checks, boxes: boxes ?? was?.boxes ?? null })
+    const certs = seeCerts(out, m, was?.certs, now)
+    machines.set(m.host, { isLost: m.isLost, days: days ?? was?.days ?? null, disk: s?.disk ?? was?.disk ?? 0, memory: s?.memory ?? was?.memory ?? 0, cpu, checks, certs, boxes: boxes ?? was?.boxes ?? null })
     if (!was) {
       if (m.isLost) add(out, now, 'bad', m.host, '', 'lost', t('连不上', 'cannot be reached'))
       return

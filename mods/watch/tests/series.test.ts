@@ -82,7 +82,7 @@ test('the listening window keeps a cell each five minutes in metrics.json, and t
 
 test('a window that does not listen draws the history the other one wrote', async ($, on) => {
   const metrics = { 'web-1': { from: B - 3, cpu: [10, 20, 30], peak: [10, 60, 30], memory: [40, 40, 40] } }
-  const w = world(on, { files: { [`${HOME}/config.json`]: configText([], { hosts: ['web-1'] }), [`${HOME}/metrics.json`]: JSON.stringify(metrics), [`${HOME}/live.json`]: JSON.stringify({ at: NOW, machines: [{ host: 'web-1', state: '已连接', isUp: true, isLost: false, boxes: [], stats: null, statsAt: 0, forecast: null, checks: [] }] }) }, isLocked: true })
+  const w = world(on, { files: { [`${HOME}/config.json`]: configText([], { hosts: ['web-1'] }), [`${HOME}/metrics.json`]: JSON.stringify(metrics), [`${HOME}/live.json`]: JSON.stringify({ at: NOW, machines: [{ host: 'web-1', state: '已连接', isUp: true, isLost: false, boxes: [], stats: null, statsAt: 0, forecast: null, checks: [], certs: [] }] }) }, isLocked: true })
   await $.session.start(begin)
   await w.clock.advance(1000)
   const ui = await $.ui.mount(pane)

@@ -8,6 +8,7 @@ import { cpuPinned, metricName, peerSays, PINNED_MINUTES } from './peers'
 import { sayName, standing, type Incident } from './incidents'
 import type { Advice, Box as Sent } from './ask'
 import type { Forecast } from './disk'
+import { labelOf, sayDue, stageOf, type Cert, type Stage } from './cert'
 import type { Range, Series } from './series'
 import type { Place, Search } from './search'
 import { sayTrouble, type Health } from './health'
@@ -29,8 +30,8 @@ export type Roster = Readonly<{ query: string; sort: 'worst' | 'name'; group: 'n
 export const ROSTER: Roster = { query: '', sort: 'worst', group: 'none', shown: 40, picked: '' }
 // `commit`: what its image says it was built from, while it is watched and connected (versions.ts).
 export type Box = Readonly<{ name: string; project: string; state: string; isUp: boolean; source?: Source; commit?: string | null }>
-// `checks`：这台上各个健康检查此刻的结果（health.ts）。
-export type Machine = Readonly<{ host: string; state: string; isUp: boolean; isLost: boolean; boxes: readonly Box[]; stats: Stats | null; statsAt: number; forecast: Forecast | null; checks: readonly Health[] }>
+// `checks`：这台上各个健康检查此刻的结果（health.ts）；`certs`：这台上盯着的证书（cert.ts）。
+export type Machine = Readonly<{ host: string; state: string; isUp: boolean; isLost: boolean; boxes: readonly Box[]; stats: Stats | null; statsAt: number; forecast: Forecast | null; checks: readonly Health[]; certs: readonly Cert[] }>
 export type View = Readonly<{
   now: number
   problem: string
@@ -130,6 +131,7 @@ export type Act = Readonly<{
   // 加一个健康检查（text 是地址，可带 name=）或删掉一个（text 是名字）。
   health: (host: string, what: 'add' | 'remove', text: string) => unknown
   historyRange: (range: Range) => void
+  cert: (host: string, what: 'add' | 'remove', text: string) => unknown
   // 日志搜索：run 搜 value；range / host 换范围（已经搜过就重搜）；open 展开 value 那条；more 多显示些；clear 清掉。
   search: (what: 'run' | 'range' | 'host' | 'open' | 'more' | 'clear', value?: string, places?: readonly Place[]) => unknown
   // Not merged by itself after all; and a project's small fixes merged without a press, or not.
@@ -258,7 +260,7 @@ export function openedOf(v: Pick<View, 'incidents' | 'project'>, chosen: number 
 type Reason = Readonly<{ key: string; label: string; says: string }>
 type Worry = Readonly<{ machine: Machine; says: string; isLost: boolean; reasons: readonly Reason[] }>
 const FULL = { disk: 90, memory: 95, days: 7 }
-export function worries(v: Pick<View, 'machines' | 'isPaused'> & Partial<Pick<View, 'maintenance'>>): Worry[] {
+export function worries(v: Pick<View, 'machines' | 'isPaused'> & Partial<Pick<View, 'maintenance' | 'now'>>): Worry[] {
   if (v.isPaused) return []
   const watched = v.machines.filter(m => !v.maintenance?.has(m.host))
   return watched.flatMap((machine): Worry[] => {
@@ -271,7 +273,11 @@ export function worries(v: Pick<View, 'machines' | 'isPaused'> & Partial<Pick<Vi
     const isDiskFull = !!stats && stats.disk >= FULL.disk
     const isMemoryFull = !!stats && stats.memory >= FULL.memory
     const isFilling = !isDiskFull && machine.forecast?.state === 'filling' && machine.forecast.days <= FULL.days
+    const now = v.now ?? Date.now()
+    const certIn = (...stages: Stage[]) => machine.certs.filter(c => stages.includes(stageOf(c, now)!))
     const reasons: Reason[] = [
+      // 证书已过期或 3 天内到期：用户马上就会看到浏览器报错，和服务没有响应一样急。
+      ...certIn('expired', 'urgent').map(c => ({ key: `cert:${labelOf(c)}`, label: t(`${labelOf(c)} 证书快到期`, `${labelOf(c)} certificate expiring`), says: `${labelOf(c)} ${sayDue(c, now, true)}` })),
       // 健康检查没有响应排在最前：服务对外已经不可用了，比资源吃紧更急。变慢的跟在资源问题后面。
       ...machine.checks.filter(h => h.state === 'down').map(h => ({ key: `check:${h.name}`, label: t(`${h.name} 没有响应`, `${h.name} not answering`), says: `${h.name} ${sayTrouble(h)}` })),
       ...machine.boxes.filter(b => !b.isUp).map(b => ({ key: `down:${b.name}`, label: t(`${b.name} 停了`, `${b.name} is down`), says: `${b.name} ${b.state}` })),
@@ -284,6 +290,7 @@ export function worries(v: Pick<View, 'machines' | 'isPaused'> & Partial<Pick<Vi
       ...peerSays(machine, watched, new Set([...(isDiskFull ? ['disk'] as const : []), ...(isMemoryFull ? ['memory'] as const : []), ...(pinned ? ['cpu'] as const : [])]))
         .map(p => ({ key: `peer:${p.metric}`, label: t(`${metricName(p.metric)}比同组高很多`, `${metricName(p.metric)} well above its group`), says: p.says })),
       ...machine.checks.filter(h => h.state === 'slow').map(h => ({ key: `slow:${h.name}`, label: t(`${h.name} 响应慢`, `${h.name} slow`), says: `${h.name} ${sayTrouble(h)}` })),
+      ...certIn('soon').map(c => ({ key: `cert-soon:${labelOf(c)}`, label: t(`${labelOf(c)} 证书两周内到期`, `${labelOf(c)} certificate expires within two weeks`), says: `${labelOf(c)} ${sayDue(c, now, true)}` })),
     ]
     return reasons.length > 0 ? [{ machine, says: reasons.map(r => r.says).join(t('，', ', ')), isLost: false, reasons }] : []
   })

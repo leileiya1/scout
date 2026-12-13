@@ -9,7 +9,7 @@ const pane = { surface: 'desktop' as const, plugin: 'aiops-watch', component: 'P
 const text = (of: string) => ({ type: 'Text' as const, text: new RegExp(of) })
 const T = (s: number) => `2026-12-04T08:5${s}:00.000000000Z`
 const box = (name: string, extra: object = {}) => ({ name, project: '', state: 'Up 2 hours', isUp: true, ...extra })
-const machine = (host: string, boxes: object[]) => ({ host, state: '已连接', isUp: true, isLost: false, boxes, stats: null, statsAt: 0, forecast: null, checks: [] })
+const machine = (host: string, boxes: object[]) => ({ host, state: '已连接', isUp: true, isLost: false, boxes, stats: null, statsAt: 0, forecast: null, checks: [], certs: [] })
 // 另一个窗口在监听：这个窗口只读 live.json，不连 ssh 监听，搜索仍然自己连。
 const files = (machines: object[], targets: object[] = []) => ({
   [`${HOME}/config.json`]: configText(targets, { hosts: machines.map(m => (m as { host: string }).host) }),

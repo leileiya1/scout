@@ -5,6 +5,7 @@ import type { EngineInterface } from 'claude-code'
 import { readText, writeText } from './around'
 import { nameOf } from './view'
 import type { Config } from './targets'
+import { labelOf } from './cert'
 import { t } from './i18n'
 
 export type Who = 'you' | 'scout' | 'claude'
@@ -56,6 +57,8 @@ export function changed(was: Config, now: Config): string[] {
     ...added(now.muted, was.muted).map(m => t(`恢复通知 ${m}`, `Unmuted ${m}`)),
     ...added(was.checks.map(c => `${c.host}/${c.name}`), now.checks.map(c => `${c.host}/${c.name}`)).map(x => t(`加了健康检查 ${x}（${now.checks.find(c => `${c.host}/${c.name}` === x)!.url}）`, `Added health check ${x} (${now.checks.find(c => `${c.host}/${c.name}` === x)!.url})`)),
     ...added(now.checks.map(c => `${c.host}/${c.name}`), was.checks.map(c => `${c.host}/${c.name}`)).map(x => t(`删掉了健康检查 ${x}`, `Removed health check ${x}`)),
+    ...added(was.certs.map(c => `${c.host}/${labelOf(c)}`), now.certs.map(c => `${c.host}/${labelOf(c)}`)).map(x => t(`加了证书提醒 ${x}`, `Added certificate reminder ${x}`)),
+    ...added(now.certs.map(c => `${c.host}/${labelOf(c)}`), was.certs.map(c => `${c.host}/${labelOf(c)}`)).map(x => t(`删掉了证书提醒 ${x}`, `Removed certificate reminder ${x}`)),
     ...Object.entries(now.maintenance).filter(([h, w]) => JSON.stringify(was.maintenance[h]) !== JSON.stringify(w)).map(([h, w]) => (was.maintenance[h]?.from === w.from && w.until < was.maintenance[h]!.until ? t(`结束 ${h} 的维护`, `Ended maintenance on ${h}`) : t(`${h} 进入维护，到 ${hm(w.until)}`, `Maintenance on ${h} until ${hm(w.until)}`))),
     ...(was.isPaused !== now.isPaused ? [now.isPaused ? t('暂停全部监听', 'Paused all watching') : t('恢复监听', 'Resumed watching')] : []),
     ...(was.isQuiet !== now.isQuiet ? [now.isQuiet ? t('关闭系统通知', 'Turned notifications off') : t('打开系统通知', 'Turned notifications on')] : []),

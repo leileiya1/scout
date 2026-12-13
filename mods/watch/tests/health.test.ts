@@ -104,7 +104,7 @@ test('under maintenance a check that fails is shown but not notified, and the se
   const ui = await $.ui.mount(pane)
   expect(await ui.find(text('^没有响应 · 连接被拒绝 · '))).toBeDefined()
   await ui.unmount()
-  const down = { host: 'web-1', state: '', isUp: true, isLost: false, boxes: [], stats: null, statsAt: 0, forecast: null, checks: [{ name: 'api', url: API.url, state: 'down' as const, code: 0, ms: null, why: '连接被拒绝', since: 1 }] }
+  const down = { host: 'web-1', state: '', isUp: true, isLost: false, boxes: [], stats: null, statsAt: 0, forecast: null, certs: [], checks: [{ name: 'api', url: API.url, state: 'down' as const, code: 0, ms: null, why: '连接被拒绝', since: 1 }] }
   expect(worries({ machines: [down], isPaused: false, maintenance: new Map([['web-1', NOW]]) })).toEqual([])
   expect(worries({ machines: [down], isPaused: false })[0]!.reasons[0]!.key).toBe('check:api')
 })

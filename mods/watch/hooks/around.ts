@@ -17,8 +17,8 @@ export async function writeText($: EngineInterface, folder: string, name: string
 // What the window that listens last wrote, if that was just now.
 export async function reported($: EngineInterface, path: string, now: number): Promise<Machine[] | null> {
   const live = JSON.parse((await readText($, path)) ?? 'null') as { at: number; machines: Machine[] } | null
-  // 旧版本写的 live.json 里没有 checks：补成空的，免得另一个窗口读到就出错。
-  return live && now - live.at < 60_000 ? live.machines.map(m => ({ ...m, checks: m.checks ?? [] })) : null
+  // 旧版本写的 live.json 里没有 checks、certs：补成空的，免得另一个窗口读到就出错。
+  return live && now - live.at < 60_000 ? live.machines.map(m => ({ ...m, checks: m.checks ?? [], certs: m.certs ?? [] })) : null
 }
 
 let known: { at: number; servers: Known[] } = { at: 0, servers: [] }

@@ -12,7 +12,7 @@ const gone = (text: string) => ({ type: 'Text' as const, text: new RegExp(text) 
 
 // 一台服务器：被监听的容器带提交号，其余容器只有镜像名。
 const server = (host: string, watched: Record<string, string | null>, images: Record<string, string> = {}): Machine => ({
-  host, state: '已连接', isUp: true, isLost: false, statsAt: 0, forecast: null, checks: [],
+  host, state: '已连接', isUp: true, isLost: false, statsAt: 0, forecast: null, checks: [], certs: [],
   boxes: Object.entries(watched).map(([name, commit]) => ({ name, project: '/code/shop', state: '运行中', isUp: true, commit })),
   stats: { containers: Object.entries(images).map(([name, image]) => ({ name, image, isRunning: true, isUnhealthy: false, status: 'Up 1 hour', id: '', cpu: null, was: 0, memory: '' })) } as unknown as Machine['stats'],
 })

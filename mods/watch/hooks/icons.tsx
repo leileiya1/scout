@@ -54,9 +54,10 @@ export function makeIcons({ Box, Text, Button }: Ui, Svg: Svg | undefined) {
     </Box>
   )
   // A word on a soft pill of its color: a state, a size, a count.
+  // 放不下时截断而不是伸出卡片：服务器标题下那句可能列着好几件事。
   const Chip = (text: string, color = DIM): RenderElement => (
-    <Box backgroundColor={`${color}24`} paddingX="xs" flexShrink={0}>
-      <Text size="caption" color={color} weight="medium">{text}</Text>
+    <Box backgroundColor={`${color}24`} paddingX="xs" flexShrink={1} minWidth={0}>
+      <Text size="caption" color={color} weight="medium" wrap="truncate-end">{text}</Text>
     </Box>
   )
   return { IconButton, Mark, Disclosure, Chip }

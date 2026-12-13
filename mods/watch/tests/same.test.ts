@@ -4,7 +4,7 @@ import { headline, sameTrouble, worries, type Machine, type View } from '../hook
 
 setLang('zh')
 
-const server = (host: string, over: Partial<Machine> = {}): Machine => ({ host, state: '已连接', isUp: true, isLost: false, boxes: [], stats: null, statsAt: 0, forecast: null, checks: [], ...over })
+const server = (host: string, over: Partial<Machine> = {}): Machine => ({ host, state: '已连接', isUp: true, isLost: false, boxes: [], stats: null, statsAt: 0, forecast: null, checks: [], certs: [], ...over })
 const lost = (host: string) => server(host, { isUp: false, isLost: true, state: '连不上' })
 const down = (host: string, name: string) => server(host, { boxes: [{ name, project: '/code/shop', state: '退出码 137', isUp: false } as Machine['boxes'][number]] })
 const view = (machines: Machine[]) => ({ machines, isPaused: false, problem: '', incidents: [], isLeader: true }) as unknown as View
