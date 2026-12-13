@@ -15,6 +15,7 @@ import { isBusy as isBusyNote, t as tr } from './i18n'
 import { drawRoster, MANY } from './roster'
 import { sayHosts, spreads, type Spread } from './versions'
 import { makeHealth } from './healthview'
+import { makeHistory } from './historyview'
 
 type Ui = ElementTable
 type Svg = ElementTable<'desktop'>['Svg']
@@ -36,6 +37,7 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
   const { Box, Text, Button, Input } = ui
   const { IconButton, Mark, Disclosure, Chip } = makeIcons(ui, Svg)
   const Health = makeHealth(ui, Svg, v, act)
+  const History = makeHistory(ui, Svg, v, columns, act)
   const machines = v.machines.filter(m => v.project === '' || m.boxes.some(b => b.project === v.project))
   const worried = worries({ ...v, machines })
   const worryOf = (m: Machine) => worried.find(w => w.machine === m)
@@ -388,6 +390,7 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
         </Box>
         {open && m.isUp && !s && Busy()}
         {open && s && Vitals(m, s)}
+        {open && History(m)}
         {open && s && Docker(m.host, s)}
         {open && Found(m)}
         {open && on.length > 0 && <Box flexDirection="column" width="100%">{Columns()}{on.map(c => Row(m, c))}</Box>}

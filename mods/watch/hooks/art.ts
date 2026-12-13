@@ -201,6 +201,23 @@ export function driveSvg(percent: number, width: number, height: number, color: 
     (long > 0 ? `<rect x="${edge + 1}" y="${edge + 1}" width="${Math.max(6, long - 2)}" height="${height - edge * 2 - 2}" rx="${r - edge}" fill="${color}"/>` : ''))
 }
 
+// 一段时间里的一项读数：平均值是带浅色填充的线，最高值是虚线；没有数据的地方断开（Claude 没开、Mac 休眠）。
+// `marks` 是竖线（发版、出问题），位置是 0–1 之间的比例。坐标都取整，同样的数据永远画成同一串标记。
+export function historySvg(values: readonly (number | null)[], top: readonly (number | null)[] | null, marks: readonly Readonly<{ at: number; color: string }>[], width: number, height: number, color: string): string {
+  const n = Math.max(1, values.length)
+  const x = (i: number) => Math.round(((i + 0.5) / n) * width * 10) / 10
+  const y = (v: number) => Math.round(height - 1 - (within(v) / 100) * (height - 2))
+  const runs = (vs: readonly (number | null)[]) => vs.reduce<number[][]>((out, v, i) => (v === null ? out : i > 0 && vs[i - 1] !== null ? [...out.slice(0, -1), [...out.at(-1)!, i]] : [...out, [i]]), [])
+  const line = (vs: readonly (number | null)[], run: readonly number[]) => run.map((i, k) => `${k ? 'L' : 'M'}${x(i)} ${y(vs[i]!)}`).join('')
+  const filled = runs(values).map(run => run.length === 1
+    ? `<circle cx="${x(run[0]!)}" cy="${y(values[run[0]!]!)}" r="1.5" fill="${color}"/>`
+    : `<path d="${line(values, run)}L${x(run.at(-1)!)} ${height}L${x(run[0]!)} ${height}Z" fill="${color}" fill-opacity=".18"/><path d="${line(values, run)}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/>`).join('')
+  const peaks = top ? runs(top).filter(run => run.length > 1).map(run => `<path d="${line(top, run)}" fill="none" stroke="${color}" stroke-opacity=".35" stroke-width="1" stroke-dasharray="2 2"/>`).join('') : ''
+  const grid = `<path d="M0 ${y(50) + 0.5}H${width}M0 ${height - 0.5}H${width}" stroke="${TRACK}" stroke-width="1"/>`
+  const ticks = marks.map(m => `<path d="M${Math.round(m.at * width) + 0.5} 0V${height}" stroke="${m.color}" stroke-width="1.5" stroke-opacity=".8"/>`).join('')
+  return svg(width, height, grid + filled + peaks + ticks)
+}
+
 const BLOCKS = '▁▂▃▄▅▆▇█'
 export const blocks = (values: readonly number[]) => values.slice(-12).map(v => BLOCKS[Math.min(7, Math.floor(v / 12.5))]!).join('')
 

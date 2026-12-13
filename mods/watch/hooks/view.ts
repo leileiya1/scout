@@ -8,6 +8,7 @@ import { cpuPinned, metricName, peerSays, PINNED_MINUTES } from './peers'
 import { sayName, standing, type Incident } from './incidents'
 import type { Advice, Box as Sent } from './ask'
 import type { Forecast } from './disk'
+import type { Range, Series } from './series'
 import { sayTrouble, type Health } from './health'
 import type { Event } from './events'
 import type { Logs } from './logs'
@@ -81,6 +82,9 @@ export type View = Readonly<{
   muted: readonly string[]
   // 维护中的服务器，以及到什么时候结束（maintenance.ts）。它们不进“需要你看”，也不参与同组比较。
   maintenance: ReadonlyMap<string, number>
+  // 每台的 CPU、内存历史和这个窗口选的范围（series.ts）。
+  history: Readonly<Record<string, Series>>
+  historyRange: Range
   // What happens in a few seconds unless it is taken back.
   pending: ReadonlyMap<number, Readonly<{ kind: Kind; left: number }>>
   busy: ReadonlyMap<number, string>
@@ -122,6 +126,7 @@ export type Act = Readonly<{
   maintain: (host: string | null, minutes: number) => unknown
   // 加一个健康检查（text 是地址，可带 name=）或删掉一个（text 是名字）。
   health: (host: string, what: 'add' | 'remove', text: string) => unknown
+  historyRange: (range: Range) => void
   // Not merged by itself after all; and a project's small fixes merged without a press, or not.
   keep: (id: number) => unknown
   auto: (repo: string) => unknown

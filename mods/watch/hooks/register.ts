@@ -5,6 +5,7 @@ import { adviceOf, askClaude, dropAdvice, offer } from './ask'
 import { audit, auditOf, changed } from './audit'
 import { answer } from './commands'
 import { createHistory, readHistory, readUse } from './disk'
+import { createSeries, readSeries, type Range } from './series'
 import { createJournal, readEvents, tell, tellAloud } from './events'
 import { adopt, connect, disconnect, link, type Hosts } from './hosts'
 import { sendDigest } from './digest'
@@ -63,6 +64,9 @@ let turnedAt = 0
 const shown = new Map<string, { stats: Stats; at: number }>()
 let journal = createJournal([])
 let disks = createHistory({})
+// CPU、内存的 7 天历史（series.ts）；画图的范围是这个窗口自己的选择。
+let metrics = createSeries({})
+let historyRange: Range = '24h'
 let drawn = ''
 const askedAt = new Map<number, number>()
 let saved = ''
@@ -201,6 +205,7 @@ async function lead($: EngineInterface) {
         // What the record holds now is known; anything after this is news, however soon it comes.
         journal.see([], book.incidents, now)
         disks = createHistory(readHistory(await readText($, `${home}/disk.json`)))
+        metrics = createSeries(readSeries(await readText($, `${home}/metrics.json`), now))
         startedAt = new Date(now).toISOString()
         ledFrom = now
         isLeader = true
@@ -254,7 +259,11 @@ async function refresh($: EngineInterface) {
   const now = await $.clock.now()
   for (const [host, { sampler }] of servers) {
     const stats = sampler.stats()
-    if (stats && stats !== shown.get(host)?.stats) shown.set(host, { stats, at: now })
+    if (stats && stats !== shown.get(host)?.stats) {
+      shown.set(host, { stats, at: now })
+      // 每满一格（5 分钟）存一次。
+      if (metrics.add(host, now, stats.cpu, stats.memory)) await writeText($, home, 'metrics.json', metrics.text())
+    }
     if (stats && disks.add(host, now, stats.diskUsed, stats.diskTotal)) await writeText($, home, 'disk.json', disks.text())
   }
   const machines = machinesOf(config, now)
@@ -285,6 +294,7 @@ async function look($: EngineInterface): Promise<View> {
     incidents: b.incidents, isQuiet: c?.isQuiet ?? false, autoMerge: c?.autoMerge ?? [], autoSince: c?.autoSince ?? {}, fixesPerHour: c?.fixesPerHour ?? 5, model: c?.model ?? 'sonnet',
     events: isLeader ? journal.events() : readEvents(await readText($, `${home}/events.json`), now),
     machines, known: await unconnected($, machines.map(m => m.host), c?.resting ?? []), muted: c?.muted ?? [], maintenance: maintaining(c, now),
+    history: isLeader ? metrics.all() : readSeries(await readText($, `${home}/metrics.json`), now), historyRange,
     audit: await auditOf($, home, folds.has('audit')), probes: probesOf(),
     found: new Map(machines.map(m => [m.host, foundOf(m.host).filter(f => !m.boxes.some(b => b.name === f.as))])),
   }
@@ -388,6 +398,7 @@ export const register: Register = on => {
         redraw()
       },
       roster: change => redraw(roster = { ...roster, ...change }),
+      historyRange: range => redraw(historyRange = range),
       fold: key => flip(folds, key),
       unfoldMachine: host => {
         const isOpen = openMachines.has(host) || (v.machines.length === 1 && !closedMachines.has(host))
