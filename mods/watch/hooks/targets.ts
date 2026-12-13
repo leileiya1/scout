@@ -17,8 +17,8 @@ export type Config = Readonly<{ lang: Lang; isPaused: boolean; isQuiet: boolean;
 
 export const usage = () => t('/scout add <服务器> <容器 | service:服务名 | file:/日志路径> <代码目录> [root=/app] [name=名字] [-- 测试命令]', '/scout add <server> <container | service:unit | file:/log/path> <code folder> [root=/app] [name=name] [-- test command]')
 
-const UNIT = /^[A-Za-z0-9@_.:-]{1,100}$/
-const LOG = /^\/[A-Za-z0-9_.@\/-]{1,300}$/
+export const UNIT = /^[A-Za-z0-9@_.:-]{1,100}$/
+export const LOG = /^\/[A-Za-z0-9_.@\/-]{1,300}$/
 // Where there is no Docker, Podman answers the same commands.
 export const SHIM = `command -v docker >/dev/null 2>&1 || { command -v podman >/dev/null 2>&1 && docker() { podman "$@"; }; }\n`
 

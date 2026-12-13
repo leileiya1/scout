@@ -74,6 +74,8 @@ type Options = {
   surfaces?: RenderSurface[]
   env?: Record<string, string>
   fails?: (argv: readonly string[]) => boolean
+  // 日志搜索：每台服务器回什么（输出，退出码）。
+  search?: Record<string, readonly [string, number?]>
 }
 
 export function world(on: On, o: Options = {}) {
@@ -137,6 +139,11 @@ export function world(on: On, o: Options = {}) {
       if (e.init?.stdin?.includes('%{http_code}')) {
         seen.ssh.push({ host: a.at(-2)!, script: e.init.stdin })
         return done(o.health ?? '')
+      }
+      if (e.init?.stdin?.includes('grep -n -F -i')) {
+        seen.ssh.push({ host: a.at(-2)!, script: e.init.stdin })
+        const [out, code = 0] = o.search?.[a.at(-2)!] ?? ['']
+        return done(out, code)
       }
       if (e.init?.stdin?.includes('docker restart')) {
         seen.restarts.push(e.init.stdin)

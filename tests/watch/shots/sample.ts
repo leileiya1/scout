@@ -75,7 +75,7 @@ const deployed = { at: at(14, 2), level: 'info', host: 'web-1', box: 'shop-api',
 export const base = (now: number): View => ({
   now, problem: '', isLeader: true, isClaiming: false, isPaused: false, machines: machines(), incidents: [], events: [deployed], isQuiet: false, autoMerge: [], autoSince: {}, audit: [], fixesPerHour: 5, model: 'sonnet', tab: 'todo', turnedAt: 0, project: '',
   opened: null, isWriting: false, areTestsShown: false, roster: ROSTER, openMachines: new Set(), closedMachines: new Set(), openStopped: new Set(), openBox: '', notes: new Map(), folds: new Set(), logs: null, advice: null, restart: null, known: [],
-  found: new Map(), probes: new Map(), muted: [], maintenance: new Map(), history: {}, historyRange: '24h', pending: new Map(), busy: new Map(), said: new Map(), diff: null,
+  found: new Map(), probes: new Map(), muted: [], maintenance: new Map(), history: {}, historyRange: '24h', search: { query: '', range: '1h', host: '', state: 'idle', hits: [], shown: 20, waiting: [], lost: [], unread: [], late: [], isCut: false, opened: '', problem: '' }, pending: new Map(), busy: new Map(), said: new Map(), diff: null,
 })
 
 export const answered = () => new Map([['web-1', {

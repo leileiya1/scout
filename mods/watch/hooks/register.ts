@@ -27,6 +27,7 @@ import { describe, groups, openedOf, ROSTER, type Act, type Machine, type Tab, t
 import { earned, toggleAuto } from './trust'
 import { allHosts, idOf, parseConfig, type Config } from './targets'
 import { setLang, t } from './i18n'
+import { changeSearch, clearSearch, runSearch, SEARCH_RANGES, SEARCH_STEP, searchOf, type SearchRange } from './search'
 
 const PANE = 'aiops-watch'
 const TICK_MS = 15_000
@@ -286,7 +287,7 @@ async function look($: EngineInterface): Promise<View> {
   const g = groups({ incidents: b.incidents, project })
   const opened = openedOf({ incidents: b.incidents, project }, chosen)
   return {
-    now, isLeader, isClaiming: !isLeader && now - claimedAt < CLAIM_MS, turnedAt, tab: tab !== 'first' ? tab : g.yours.length + g.working.length > 0 ? 'todo' : 'servers', project, isWriting, areTestsShown, roster, busy, said, opened, openMachines, closedMachines, openStopped, folds, openBox, notes, logs: logsOf(openBox), advice: adviceOf(openBox), restart: jobOf(openBox),
+    now, isLeader, isClaiming: !isLeader && now - claimedAt < CLAIM_MS, turnedAt, tab: tab !== 'first' ? tab : g.yours.length + g.working.length > 0 ? 'todo' : 'servers', project, isWriting, areTestsShown, roster, busy, said, opened, openMachines, closedMachines, openStopped, folds, openBox, notes, logs: logsOf(openBox), search: searchOf(), advice: adviceOf(openBox), restart: jobOf(openBox),
     pending: new Map([...pending].map(([id, p]) => [id, { kind: p.kind, left: Math.max(0, p.at - now) }])),
     diff: diffOf(b.incidents.find(i => i.id === opened)?.pr),
     problem: problem || (c ? '' : t('~/.aiops-watch/config.json 格式不对', '~/.aiops-watch/config.json is not valid')),
@@ -399,6 +400,18 @@ export const register: Register = on => {
       },
       roster: change => redraw(roster = { ...roster, ...change }),
       historyRange: range => redraw(historyRange = range),
+      search: (what, value = '', places = []) => {
+        const s = searchOf()
+        if (what === 'run') return runSearch($, value, places)
+        if (what === 'clear') clearSearch()
+        if (what === 'open') changeSearch({ opened: s.opened === value ? '' : value })
+        if (what === 'more') changeSearch({ shown: s.shown + SEARCH_STEP })
+        if (what === 'range' && SEARCH_RANGES.includes(value as SearchRange)) changeSearch({ range: value as SearchRange })
+        if (what === 'host') changeSearch({ host: value })
+        // 已经搜过的，换了范围就按新范围再搜一次。
+        if ((what === 'range' || what === 'host') && s.state !== 'idle') return runSearch($, s.query, places)
+        redraw()
+      },
       fold: key => flip(folds, key),
       unfoldMachine: host => {
         const isOpen = openMachines.has(host) || (v.machines.length === 1 && !closedMachines.has(host))

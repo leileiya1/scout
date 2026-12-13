@@ -16,6 +16,7 @@ import { drawRoster, MANY } from './roster'
 import { sayHosts, spreads, type Spread } from './versions'
 import { makeHealth } from './healthview'
 import { makeHistory } from './historyview'
+import { makeSearch } from './searchview'
 
 type Ui = ElementTable
 type Svg = ElementTable<'desktop'>['Svg']
@@ -474,6 +475,7 @@ export function drawFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
   const { Text } = ui
   const { machines, worried, worryOf, grid, Heading, Known, isFirst, Versions } = makeFleet(ui, Svg, v, columns, act)
   return [
+    makeSearch(ui, Svg, v, act)(),
     ...(machines.length > MANY ? drawRoster(ui, Svg, v, columns, act, width => makeFleet(ui, Svg, v, width, act)) : grid([...worried.map(w => w.machine), ...machines.filter(m => !worryOf(m))])),
     ...Versions(),
     v.known.length > 0 && Heading(isFirst ? tr('选一台服务器', 'Pick a server') : tr('其他服务器', 'Other servers')),

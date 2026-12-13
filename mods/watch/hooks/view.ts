@@ -9,6 +9,7 @@ import { sayName, standing, type Incident } from './incidents'
 import type { Advice, Box as Sent } from './ask'
 import type { Forecast } from './disk'
 import type { Range, Series } from './series'
+import type { Place, Search } from './search'
 import { sayTrouble, type Health } from './health'
 import type { Event } from './events'
 import type { Logs } from './logs'
@@ -69,6 +70,8 @@ export type View = Readonly<{
   folds: ReadonlySet<string>
   // Of the container opened, its last lines.
   logs: Logs | null
+  // 日志搜索的词、范围和结果（search.ts），只在内存里。
+  search: Search
   // What Claude made of them, once the person asked.
   advice: Advice | null
   // A restart of it the person asked for.
@@ -127,6 +130,8 @@ export type Act = Readonly<{
   // 加一个健康检查（text 是地址，可带 name=）或删掉一个（text 是名字）。
   health: (host: string, what: 'add' | 'remove', text: string) => unknown
   historyRange: (range: Range) => void
+  // 日志搜索：run 搜 value；range / host 换范围（已经搜过就重搜）；open 展开 value 那条；more 多显示些；clear 清掉。
+  search: (what: 'run' | 'range' | 'host' | 'open' | 'more' | 'clear', value?: string, places?: readonly Place[]) => unknown
   // Not merged by itself after all; and a project's small fixes merged without a press, or not.
   keep: (id: number) => unknown
   auto: (repo: string) => unknown

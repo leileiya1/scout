@@ -26,7 +26,8 @@ const MOST_CHARS = 30_000
 // The marks left where something was blanked out: the same in either language, so the person and Claude read one thing.
 const BLANK = '[hidden]'
 
-const SECRETS: readonly [RegExp, string][] = [
+// 密码、Token、私钥、Cookie 这类（基线 D3）：不论给谁看都先挡掉。
+const KEYS: readonly [RegExp, string][] = [
   [/((?:pass(?:word|wd)?|pwd|secret|token|api[_-]?key|access[_-]?key|auth(?:orization)?|credentials?|cookie|session[_-]?id|private[_-]?key)["']?\s*[:=]\s*(?:(?:Bearer|Basic|Token)\s+)?)("[^"]*"|'[^']*'|[^\s,;&]+)/gi, `$1${BLANK}`],
   [/\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{8,}/g, `$1 ${BLANK}`],
   [/(\w+:\/\/)[^\s/@:]+:[^\s/@]+@/g, `$1${BLANK}@`],
@@ -34,12 +35,15 @@ const SECRETS: readonly [RegExp, string][] = [
   [/\b(?:AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|glpat-[A-Za-z0-9_-]{20,})\b/g, BLANK],
   [/\b[A-Za-z0-9_+-]{40,}={0,2}(?![\w/])/g, BLANK],
   [/\b[A-Fa-f0-9]{32,}\b/g, BLANK],
+]
+// 邮箱和 IP：发给 Claude 前挡掉；日志搜索的结果只给本人看，留着（搜的往往就是它们）。
+const PEOPLE: readonly [RegExp, string][] = [
   [/\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/g, '[email]'],
   [/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[IP]'],
 ]
 
-// The lines as they would go, and how many places were blanked out.
-export function blank(lines: readonly string[]): { text: string; hidden: number } {
+/** 按给定规则把每行里像秘密的地方换成 [hidden]；私钥整块挡掉。返回挡掉后的行和挡了几处。 */
+function scrub(lines: readonly string[], patterns: readonly [RegExp, string][]): { lines: string[]; hidden: number } {
   let hidden = 0
   let isKey = false
   const out = lines.map(line => {
@@ -49,15 +53,24 @@ export function blank(lines: readonly string[]): { text: string; hidden: number 
       if (/-----END [A-Z ]*PRIVATE KEY-----/.test(line)) isKey = false
       return BLANK
     }
-    return SECRETS.reduce((s, [pattern, by]) => s.replace(pattern, (...m) => {
+    return patterns.reduce((s, [pattern, by]) => s.replace(pattern, (...m) => {
       hidden++
       return by.replace('$1', String(m[1] ?? ''))
-    }), line.replace(/ /g, ' '))
+    }), line)
   })
+  return { lines: out, hidden }
+}
+
+// The lines as they would go, and how many places were blanked out.
+export function blank(lines: readonly string[]): { text: string; hidden: number } {
+  const { lines: out, hidden } = scrub(lines.map(line => line.replace(/\xa0/g, ' ')), [...KEYS, ...PEOPLE])
   let text = out.join('\n')
   if (text.length > MOST_CHARS) text = text.slice(-MOST_CHARS)
   return { text, hidden }
 }
+
+/** 只挡 D3（密码、Token、私钥、Cookie），给只在面板里给本人看的日志用。 */
+export const hideKeys = (lines: readonly string[]) => scrub(lines, KEYS)
 
 let advice: Advice | null = null
 let offered: { box: Box; text: string } | null = null
