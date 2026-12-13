@@ -8,6 +8,7 @@ import { cpuPinned, metricName, peerSays, PINNED_MINUTES } from './peers'
 import { sayName, standing, type Incident } from './incidents'
 import type { Advice, Box as Sent } from './ask'
 import type { Forecast } from './disk'
+import { sayTrouble, type Health } from './health'
 import type { Event } from './events'
 import type { Logs } from './logs'
 import type { Job } from './restart'
@@ -26,7 +27,8 @@ export type Roster = Readonly<{ query: string; sort: 'worst' | 'name'; group: 'n
 export const ROSTER: Roster = { query: '', sort: 'worst', group: 'none', shown: 40, picked: '' }
 // `commit`: what its image says it was built from, while it is watched and connected (versions.ts).
 export type Box = Readonly<{ name: string; project: string; state: string; isUp: boolean; source?: Source; commit?: string | null }>
-export type Machine = Readonly<{ host: string; state: string; isUp: boolean; isLost: boolean; boxes: readonly Box[]; stats: Stats | null; statsAt: number; forecast: Forecast | null }>
+// `checks`：这台上各个健康检查此刻的结果（health.ts）。
+export type Machine = Readonly<{ host: string; state: string; isUp: boolean; isLost: boolean; boxes: readonly Box[]; stats: Stats | null; statsAt: number; forecast: Forecast | null; checks: readonly Health[] }>
 export type View = Readonly<{
   now: number
   problem: string
@@ -118,6 +120,8 @@ export type Act = Readonly<{
   quiet: () => unknown
   // 进入或结束维护：host 为 null 是全部服务器，minutes 为 0 是提前结束。
   maintain: (host: string | null, minutes: number) => unknown
+  // 加一个健康检查（text 是地址，可带 name=）或删掉一个（text 是名字）。
+  health: (host: string, what: 'add' | 'remove', text: string) => unknown
   // Not merged by itself after all; and a project's small fixes merged without a press, or not.
   keep: (id: number) => unknown
   auto: (repo: string) => unknown
@@ -258,6 +262,8 @@ export function worries(v: Pick<View, 'machines' | 'isPaused'> & Partial<Pick<Vi
     const isMemoryFull = !!stats && stats.memory >= FULL.memory
     const isFilling = !isDiskFull && machine.forecast?.state === 'filling' && machine.forecast.days <= FULL.days
     const reasons: Reason[] = [
+      // 健康检查没有响应排在最前：服务对外已经不可用了，比资源吃紧更急。变慢的跟在资源问题后面。
+      ...machine.checks.filter(h => h.state === 'down').map(h => ({ key: `check:${h.name}`, label: t(`${h.name} 没有响应`, `${h.name} not answering`), says: `${h.name} ${sayTrouble(h)}` })),
       ...machine.boxes.filter(b => !b.isUp).map(b => ({ key: `down:${b.name}`, label: t(`${b.name} 停了`, `${b.name} is down`), says: `${b.name} ${b.state}` })),
       ...(stats?.containers.filter(c => c.isUnhealthy).map(c => ({ key: `unhealthy:${c.name}`, label: t(`${c.name} 不健康`, `${c.name} unhealthy`), says: t(`${c.name} 不健康`, `${c.name} unhealthy`) })) ?? []),
       ...(isDiskFull ? [{ key: 'disk', label: t('磁盘快满了', 'Disk nearly full'), says: t(`磁盘用了 ${Math.round(stats.disk)}%`, `disk ${Math.round(stats.disk)}% full`) }] : []),
@@ -267,6 +273,7 @@ export function worries(v: Pick<View, 'machines' | 'isPaused'> & Partial<Pick<Vi
       // 跟同组比明显偏高的，上面按绝对值说过的那项不再说。
       ...peerSays(machine, watched, new Set([...(isDiskFull ? ['disk'] as const : []), ...(isMemoryFull ? ['memory'] as const : []), ...(pinned ? ['cpu'] as const : [])]))
         .map(p => ({ key: `peer:${p.metric}`, label: t(`${metricName(p.metric)}比同组高很多`, `${metricName(p.metric)} well above its group`), says: p.says })),
+      ...machine.checks.filter(h => h.state === 'slow').map(h => ({ key: `slow:${h.name}`, label: t(`${h.name} 响应慢`, `${h.name} slow`), says: `${h.name} ${sayTrouble(h)}` })),
     ]
     return reasons.length > 0 ? [{ machine, says: reasons.map(r => r.says).join(t('，', ', ')), isLost: false, reasons }] : []
   })

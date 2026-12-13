@@ -143,11 +143,17 @@ test('measures move when they come, once; any later drawing of them stands still
   await w.clock.advance(1)
   const ui = await $.ui.mount(pane('desktop'))
   await ui.press({ key: 'machine-web-1' })
-  expect(JSON.stringify(await ui.drawn())).toContain('@keyframes t')
+  const drawings = async () => (await ui.findAll({ type: 'Svg' })).map(e => e.props)
+  const first = await drawings()
+  expect(first.map(p => p.source).join('')).toContain('@keyframes t')
+  // 每张图都有固定尺寸：换图的一瞬间不会塌成 0 高，把下面的内容顶上顶下。
+  expect(first.filter(p => typeof p.width !== 'number' || typeof p.height !== 'number')).toEqual([])
   await w.clock.advance(1000)
   await ui.press({ key: 'stopped-web-1' })
   expect(await ui.find(text('^250%$'))).toBeDefined()
-  expect(JSON.stringify(await ui.drawn())).not.toContain('@keyframes')
+  // 没有新采样的重绘里，已经画着的图一张都不换：桌面端按 source 认图，换了就闪。
+  const later = (await drawings()).map(p => p.source)
+  expect(first.map(p => p.source).filter(source => !later.includes(source))).toEqual([])
   await w.clock.advance(20_000)
   const before = w.seen.redraws
   await w.clock.advance(120_000)

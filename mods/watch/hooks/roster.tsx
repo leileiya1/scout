@@ -1,7 +1,7 @@
 // 服务器多时的服务器页：一行总览加每台一格的热力图，有问题的排在最前，其余一台一行，可以搜索、排序、分组。
 // 宽屏时选中那台的详情在右侧，窄屏时就地展开。这里的按钮只改变怎么看，不碰服务器。
 import type { ElementTable, RenderElement } from 'claude-code'
-import { cellsSvg } from './art'
+import { cellsSize, cellsSvg } from './art'
 import type { makeFleet } from './fleet'
 import { LIT, ROW, WIDE } from './look'
 import { prefixOf } from './peers'
@@ -37,7 +37,8 @@ export function drawRoster(ui: Ui, Svg: Svg | undefined, v: View, columns: numbe
   const groupOf = (m: Machine) => (r.group === 'project' ? projectOf(m) : r.group === 'prefix' ? prefixOf(m.host) : '')
   const q = r.query.trim().toLowerCase()
   const matches = (m: Machine) => q === '' || [m.host, ...m.boxes.flatMap(b => [b.name, nameOf(b.project)]), ...(m.stats?.containers.map(c => c.name) ?? [])].some(s => s.toLowerCase().includes(q))
-  const score = (m: Machine) => (m.isLost ? 1000 : !m.isUp ? 900 : Math.max(m.stats?.cpu ?? 0, m.stats?.memory ?? 0, m.stats?.disk ?? 0))
+  // “最忙的在前”按 10 个百分点一档排，同档按名字：CPU 每次采样都抖一点，按精确值排会让行每 15 秒换一次位置，滚动时整列跳。
+  const score = (m: Machine) => (m.isLost ? 1000 : !m.isUp ? 900 : Math.floor(Math.max(m.stats?.cpu ?? 0, m.stats?.memory ?? 0, m.stats?.disk ?? 0) / 10))
   const order = (a: Machine, b: Machine) => groupOf(a).localeCompare(groupOf(b)) || (r.sort === 'worst' ? score(b) - score(a) : 0) || a.host.localeCompare(b.host)
   const all = f.machines.toSorted(order)
   const found = all.filter(matches)
@@ -48,6 +49,7 @@ export function drawRoster(ui: Ui, Svg: Svg | undefined, v: View, columns: numbe
 
   // --- 总览 ---
 
+  const perRow = Math.max(8, Math.floor((listColumns * 7) / 18))
   const Summary = () => (
     <Box flexDirection="column" rowGap="xs" width="100%">
       <Box columnGap="md" alignItems="center" width="100%" flexWrap="wrap">
@@ -57,7 +59,7 @@ export function drawRoster(ui: Ui, Svg: Svg | undefined, v: View, columns: numbe
         {f.worried.length === 0 && <Text size="footnote" color="success">{tr('都正常', 'All good')}</Text>}
       </Box>
       {Svg
-        ? <Svg source={cellsSvg(all.map(m => f.colors(m)[0]), Math.max(8, Math.floor((listColumns * 7) / 18)))} alt={tr(`${all.length} 台服务器，${f.worried.length} 台有问题`, `${all.length} servers, ${f.worried.length} need a look`)} />
+        ? <Svg source={cellsSvg(all.map(m => f.colors(m)[0]), perRow)} width={cellsSize(all.length, perRow)[0]} height={cellsSize(all.length, perRow)[1]} alt={tr(`${all.length} 台服务器，${f.worried.length} 台有问题`, `${all.length} servers, ${f.worried.length} need a look`)} />
         : <Text>{all.map(m => <Text color={f.colors(m)[1]}>■</Text>)}</Text>}
     </Box>
   )

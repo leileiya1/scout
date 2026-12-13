@@ -18,7 +18,7 @@ const sample = (boxes: string[], disk = 52428800) => ['=h cpu,100,0,0,900,0,0,0,
 const machine = (boxes: string[], over: Partial<Machine> = {}, disk?: number): Machine => {
   const s = createSampler()
   for (const l of sample(boxes, disk).split('\n')) s.read(l)
-  return { host: 'lab', state: '已连接', isUp: true, isLost: false, boxes: [], stats: s.stats(), statsAt: 0, forecast: null, ...over }
+  return { host: 'lab', state: '已连接', isUp: true, isLost: false, boxes: [], stats: s.stats(), statsAt: 0, forecast: null, checks: [], ...over }
 }
 const UP = ['shop|running|Up 3 hours|s:1', 'db|running|Up 2 weeks|d:1', 'old|exited|Exited (0) 3 days ago|o:1']
 

@@ -16,7 +16,7 @@ const SENDER = '/Users/me/code/mailer'
 const box = (name: string, image: string, cpu: number, memory: string, status = 'Up 9 days', over = {}) => ({ name, image, isRunning: true, isUnhealthy: false, status, id: name, cpu, was: cpu, memory, ...over })
 const wave = (base: number, swing: number, shift: number) => Array.from({ length: 24 }, (_, n) => Math.max(2, Math.round(base + swing * Math.sin((n + shift) / 2.3) + (swing / 2) * Math.sin((n * 7 + shift) / 3))))
 export const machine = (host: string, cpu: number, memory: number, disk: number, days: number | null, containers: any[], boxes: any[]): Machine => ({
-  host, state: t('已连接', 'connected'), isUp: true, isLost: false, boxes, statsAt: 0, forecast: days ? { state: 'filling', days } : { state: 'steady' },
+  host, state: t('已连接', 'connected'), isUp: true, isLost: false, boxes, checks: [], statsAt: 0, forecast: days ? { state: 'filling', days } : { state: 'steady' },
   stats: {
     cores: 8, cpu, memory, disk, memoryText: `${Math.round(memory * 0.32)} / 32 GB`, diskText: `${Math.round(disk * 2)} / 200 GB`, memoryLeft: `${32 - Math.round(memory * 0.32)} GB`, diskLeft: `${200 - Math.round(disk * 2)} GB`,
     diskUsed: disk * 2 * 1048576, diskTotal: 200 * 1048576, cpuTrend: [...wave(cpu, cpu / 2.4, disk), cpu], memoryTrend: wave(memory, 3, 1), containers,

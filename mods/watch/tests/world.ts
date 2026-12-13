@@ -53,6 +53,8 @@ type Options = {
   restart?: readonly [string, number]
   // What `docker system df` says over ssh.
   df?: string
+  // What a health check tried once over ssh prints ("=c <name> <exit> <code> <seconds>").
+  health?: string
   // What `docker logs` gives over ssh, and how that ends.
   logs?: readonly [string, number]
   // What a server answers when asked whether it can be looked at, how that ends, and what ssh said.
@@ -132,6 +134,10 @@ export function world(on: On, o: Options = {}) {
       if (mark) return done([...e.init!.stdin!.matchAll(/^echo '=scout-\w+ ([\w-]+)'/gm)].map(m => `${mark} ${m[1]}\n${o.probe?.[m[1]!] ?? `${m[1]} 的输出，来自 10.0.0.5\n`}`).join(''))
       if (e.init?.stdin?.includes('uname')) return done(...(o.reach?.[a.at(-2)!] ?? ['Linux\ndocker\n', 0]))
       if (e.init?.stdin?.includes('docker system df')) return done(o.df ?? '')
+      if (e.init?.stdin?.includes('%{http_code}')) {
+        seen.ssh.push({ host: a.at(-2)!, script: e.init.stdin })
+        return done(o.health ?? '')
+      }
       if (e.init?.stdin?.includes('docker restart')) {
         seen.restarts.push(e.init.stdin)
         return done(...(o.restart ?? [`${/docker restart -t 10 (\S+)/.exec(e.init.stdin)![1]}\n`, 0]))

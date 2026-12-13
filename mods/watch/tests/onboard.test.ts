@@ -127,7 +127,7 @@ test('busy is no news for a server that always is: only far above its usual, for
   const s = createSampler()
   let idle = 0
   let busy = 0
-  const machine = (n: number): Machine => ({ host: 'lab', state: '已连接', isUp: true, isLost: false, boxes: [], stats: s.stats(), statsAt: n, forecast: null })
+  const machine = (n: number): Machine => ({ host: 'lab', state: '已连接', isUp: true, isLost: false, boxes: [], stats: s.stats(), statsAt: n, forecast: null, checks: [] })
   const feed = (percent: number) => {
     busy += percent
     idle += 100 - percent

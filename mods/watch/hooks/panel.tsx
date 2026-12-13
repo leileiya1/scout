@@ -70,7 +70,7 @@ export function drawPanel(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     return (
       <Box columnGap="md" alignItems="center" width="100%">
         <Box flexDirection="column" rowGap="xs" flexGrow={1} width={0} minWidth={0}>
-          {Svg ? [<Text size="footnote">{tr(`马上${what}`, `${what} in a moment`)}</Text>, <Svg source={countdownSvg(240, 5, p.left / 1000)} alt="" />] : <Progress label={tr(`5 秒后${what}`, `${what} in 5 seconds`)} />}
+          {Svg ? [<Text size="footnote">{tr(`马上${what}`, `${what} in a moment`)}</Text>, <Svg source={countdownSvg(240, 5, p.left / 1000)} width={240} height={6} alt="" />] : <Progress label={tr(`5 秒后${what}`, `${what} in 5 seconds`)} />}
         </Box>
         {button(`back-${i.id}`, tr('取消', 'Cancel'), () => act.takeBack(i.id))}
       </Box>

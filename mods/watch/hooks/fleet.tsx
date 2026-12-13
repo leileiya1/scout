@@ -10,10 +10,11 @@ import { gb, sayForecast, useOf } from './disk'
 import { timeOf, type Logs } from './logs'
 import { CHECKS } from './probe'
 import { RESTART_MS } from './restart'
-import { isFresh, sayMaintenance, statusText, worries, type Act, type Machine, type View } from './view'
+import { sayMaintenance, statusText, worries, type Act, type Machine, type View } from './view'
 import { isBusy as isBusyNote, t as tr } from './i18n'
 import { drawRoster, MANY } from './roster'
 import { sayHosts, spreads, type Spread } from './versions'
+import { makeHealth } from './healthview'
 
 type Ui = ElementTable
 type Svg = ElementTable<'desktop'>['Svg']
@@ -34,6 +35,7 @@ function paint(m: Machine, isWorried: boolean): [string, 'success' | 'error' | '
 export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number, act: Act) {
   const { Box, Text, Button, Input } = ui
   const { IconButton, Mark, Disclosure, Chip } = makeIcons(ui, Svg)
+  const Health = makeHealth(ui, Svg, v, act)
   const machines = v.machines.filter(m => v.project === '' || m.boxes.some(b => b.project === v.project))
   const worried = worries({ ...v, machines })
   const worryOf = (m: Machine) => worried.find(w => w.machine === m)
@@ -55,10 +57,10 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
 
   // --- a server's measures: three alike, so they line up whatever they show ---
 
-  const Vital = (line: keyof typeof HUES, label: string, value: number | null, trend: readonly number[], isNew: boolean, detail: string, scope: string, tip: string, more?: { says: string; color?: 'warning' | 'error' }) => {
+  const Vital = (line: keyof typeof HUES, label: string, value: number | null, trend: readonly number[], detail: string, scope: string, tip: string, more?: { says: string; color?: 'warning' | 'error' }) => {
     const [width, height] = [Math.max(90, Math.floor(((columns - 12) / 3) * 7)), 34]
     const color = value !== null && value >= 75 ? heat(value) : HUES[line]
-    const draw = { cpu: () => columnsSvg(trend, KEEP, width, height, color, isNew), memory: () => chipSvg(value ?? 0, width, height, color), disk: () => driveSvg(value ?? 0, width, height, color) }
+    const draw = { cpu: () => columnsSvg(trend, KEEP, width, height, color), memory: () => chipSvg(value ?? 0, width, height, color), disk: () => driveSvg(value ?? 0, width, height, color) }
     return (
       <Box flexDirection="column" flexGrow={1} width={0} minWidth={0} rowGap="xs" hover={{ scope }}>
         {Tip(scope, tip, line === 'disk' ? 'right' : 'left', { bottom: -1.3 })}
@@ -68,7 +70,7 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
           <Text weight="semibold" tabular color={value !== null && value >= 90 ? 'error' : value !== null && value >= 75 ? 'warning' : undefined}>{percent(value)}</Text>
         </Box>
         {Svg
-          ? <Svg source={draw[line]()} alt={`${label} ${percent(value)}`} />
+          ? <Svg source={draw[line]()} width={width} height={height} alt={`${label} ${percent(value)}`} />
           : <Text>{blocks(trend)}</Text>}
         <Text dimColor size="caption" tabular wrap="truncate-end">{detail}</Text>
         {more?.says && <Text size="caption" dimColor={!more.color} color={more.color} wrap="truncate-end">{more.says}</Text>}
@@ -79,11 +81,11 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     const f = m.forecast
     return { says: sayForecast(f, v.now), color: f?.state === 'filling' ? (f.days <= 1 ? 'error' : f.days <= 14 ? 'warning' : undefined) : undefined }
   }
-  const Vitals = (m: Machine, s: Stats, isNew: boolean) => (
+  const Vitals = (m: Machine, s: Stats) => (
     <Box columnGap="md" width="100%" alignItems="flex-start">
-      {Vital('cpu', 'CPU', s.cpu, s.cpuTrend, isNew, tr(`${s.cores} 核`, `${s.cores} cores`), `cpu-${m.host}`, recent(s.cpuTrend))}
-      {Vital('memory', tr('内存', 'Memory'), s.memory, s.memoryTrend, isNew, s.memoryText, `memory-${m.host}`, tr(`还剩 ${s.memoryLeft}`, `${s.memoryLeft} free`))}
-      {Vital('disk', tr('磁盘', 'Disk'), s.disk, [s.disk], isNew, s.diskText, `disk-${m.host}`, tr(`还剩 ${s.diskLeft}`, `${s.diskLeft} free`), ahead(m))}
+      {Vital('cpu', 'CPU', s.cpu, s.cpuTrend, tr(`${s.cores} 核`, `${s.cores} cores`), `cpu-${m.host}`, recent(s.cpuTrend))}
+      {Vital('memory', tr('内存', 'Memory'), s.memory, s.memoryTrend, s.memoryText, `memory-${m.host}`, tr(`还剩 ${s.memoryLeft}`, `${s.memoryLeft} free`))}
+      {Vital('disk', tr('磁盘', 'Disk'), s.disk, [s.disk], s.diskText, `disk-${m.host}`, tr(`还剩 ${s.diskLeft}`, `${s.diskLeft} free`), ahead(m))}
     </Box>
   )
 
@@ -111,7 +113,7 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
             {watched && (Svg ? <Svg source={lineSvg('tool', 14, PAINT.now)} width={14} height={14} alt={tr('报错会自动修', 'Its errors are fixed')} /> : <Text color="suggestion">{tr('自动修', 'auto-fix')}</Text>)}
             {Svg && <Box display="none" hover={{ scope: `row-${id}`, display: 'flex' }} flexGrow={1} width={0} minWidth={0}><Text dimColor size="caption" wrap="truncate-end">{statusText(c.status)}</Text></Box>}
           </Box>
-          {c.isRunning && !kind && Svg && <Svg source={barSvg(c.cpu ?? 0, isFresh(v, m.statsAt) ? c.was : null, 54, 6, HUES.cpu)} width={54} height={6} alt="" />}
+          {c.isRunning && !kind && Svg && <Svg source={barSvg(c.cpu ?? 0, c.was, 54, 6, HUES.cpu)} width={54} height={6} alt="" />}
           {kind && <Text dimColor size="caption">{kind === 'service' ? tr('systemd 服务', 'systemd service') : tr('日志文件', 'log file')}</Text>}
           {c.isRunning && !kind && <Box width={6} justifyContent="flex-end"><Text size="footnote" tabular>{percent(c.cpu)}</Text></Box>}
           {c.isRunning && !kind && <Box width={8} justifyContent="flex-end"><Text dimColor size="footnote" tabular>{c.memory || '…'}</Text></Box>}
@@ -144,7 +146,7 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
       return (
         <Box columnGap="md" alignItems="center" width="100%">
           <Box flexDirection="column" rowGap="xs" flexGrow={1} width={0} minWidth={0}>
-            {Svg ? [<Text size="footnote">{job.isStart ? tr(`马上启动 ${c.name}`, `Starting ${c.name} in a moment`) : tr(`马上重启 ${c.name}`, `Restarting ${c.name} in a moment`)}</Text>, <Svg source={countdownSvg(200, RESTART_MS / 1000, left / 1000)} alt="" />] : <Text size="footnote">{job.isStart ? tr(`5 秒后启动 ${c.name}`, `Starting ${c.name} in 5 seconds`) : tr(`5 秒后重启 ${c.name}`, `Restarting ${c.name} in 5 seconds`)}</Text>}
+            {Svg ? [<Text size="footnote">{job.isStart ? tr(`马上启动 ${c.name}`, `Starting ${c.name} in a moment`) : tr(`马上重启 ${c.name}`, `Restarting ${c.name} in a moment`)}</Text>, <Svg source={countdownSvg(200, RESTART_MS / 1000, left / 1000)} width={200} height={6} alt="" />] : <Text size="footnote">{job.isStart ? tr(`5 秒后启动 ${c.name}`, `Starting ${c.name} in 5 seconds`) : tr(`5 秒后重启 ${c.name}`, `Restarting ${c.name} in 5 seconds`)}</Text>}
           </Box>
           <Button key="restart-cancel" label={tr('取消', 'Cancel')} onPress={() => { void act.restart('cancel', false) }} />
         </Box>
@@ -357,8 +359,7 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
     const until = v.maintenance.get(m.host)
     const advice = v.incidents.find(i => i.finding.kind === 'exit' && i.places.some(p => m.boxes.some(b => !b.isUp && p === `${m.host}/${b.name}`)))
     const [color, key] = colors(m)
-    const isNew = isFresh(v, m.statsAt)
-    const was = (trend: readonly number[]) => (isNew ? trend.at(-2) ?? 0 : null)
+    const was = (trend: readonly number[]) => trend.at(-2) ?? 0
     return (
       <Box flexDirection="column" width="100%" {...SURFACE} paddingX="md" paddingY="sm" rowGap="sm">
         <Box columnGap="md" alignItems="center" width="100%">
@@ -386,13 +387,14 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
           </Box>
         </Box>
         {open && m.isUp && !s && Busy()}
-        {open && s && Vitals(m, s, isNew)}
+        {open && s && Vitals(m, s)}
         {open && s && Docker(m.host, s)}
         {open && Found(m)}
         {open && on.length > 0 && <Box flexDirection="column" width="100%">{Columns()}{on.map(c => Row(m, c))}</Box>}
         {open && others.length > 0 && <Box flexDirection="column" width="100%"><Text dimColor size="caption" weight="semibold">{tr('服务和日志文件', 'Services and log files')}</Text>{others.map(c => Row(m, c))}</Box>}
         {open && off.length > 0 && Disclosure(`stopped-${m.host}`, v.openStopped.has(m.host), tr(`已停止 ${off.length}`, `${off.length} stopped`), () => act.unfoldStopped(m.host), true)}
         {open && v.openStopped.has(m.host) && <Box flexDirection="column" width="100%">{off.slice(0, STOPPED_SHOWN).map(c => Row(m, c))}</Box>}
+        {open && Health(m)}
         {open && Maintenance(m)}
         {open && m.isUp && Ask(m)}
       </Box>

@@ -1,7 +1,8 @@
 // What the person types after /scout to change which containers are watched. Says what came of it, and what to write down.
 import type { EngineInterface } from 'claude-code'
 import { check } from './connect'
-import { idOf, parseAdd, usage, type Config } from './targets'
+import { MOST_CHECKS, parseCheck, readProbe, sayTry, tryScript, usageOfHealth } from './health'
+import { allHosts, idOf, parseAdd, sshArgv, usage, type Config } from './targets'
 import { t } from './i18n'
 
 type Answer = Readonly<{ text: string; next?: Config }>
@@ -25,6 +26,7 @@ export async function edit($: EngineInterface, args: string, current: Config, us
     if (left.length === current.targets.length) return { text: t('没有这个容器。用法：/scout remove <服务器> <容器>', 'No such container. Usage: /scout remove <server> <container>') }
     return { text: t(`已移除 ${host}/${container}`, `Removed ${host}/${container}`), next: { ...current, targets: left } }
   }
+  if (verb === 'health') return health($, args.trim().slice(6).trim(), current)
   if (verb === 'check') {
     if (current.targets.length === 0) return { text: t(`还没有监听任何容器。用法：${usage()}`, `Nothing is watched yet. Usage: ${usage()}`) }
     const results = await Promise.all(current.targets.map(async x => {
@@ -34,6 +36,27 @@ export async function edit($: EngineInterface, args: string, current: Config, us
     return { text: results.join('\n') }
   }
   return null
+}
+
+// 健康检查：只能加在已经连接的服务器上（没批准的服务器不碰），加之前先试一次，当场说通不通；通不通都照加。
+async function health($: EngineInterface, rest: string, current: Config): Promise<Answer> {
+  const [first = '', host = '', name = ''] = rest.split(/\s+/)
+  if (first === 'remove') {
+    const left = current.checks.filter(c => c.host !== host || c.name !== name)
+    if (left.length === current.checks.length) return { text: t(`没有这个检查。${usageOfHealth()}`, `No such check. ${usageOfHealth()}`) }
+    return { text: t(`已删除健康检查 ${host}/${name}`, `Removed health check ${host}/${name}`), next: { ...current, checks: left } }
+  }
+  const c = parseCheck(rest)
+  if (!c) return { text: t(`写法不对。用法：${usageOfHealth()}`, `That is not how it goes. Usage: ${usageOfHealth()}`) }
+  if (!allHosts(current).includes(c.host)) return { text: t(`${c.host} 还没连接，先在面板里连接它`, `${c.host} is not connected; connect it in the panel first`) }
+  const others = current.checks.filter(x => x.host === c.host && x.name !== c.name)
+  if (others.length >= MOST_CHECKS) return { text: t(`${c.host} 上已经有 ${MOST_CHECKS} 个检查了`, `${c.host} has ${MOST_CHECKS} checks already`) }
+  const tried = await $.process.run(sshArgv(c.host), { stdin: tryScript(c), timeoutMs: 30_000 }).catch(() => null)
+  const said = tried?.exitCode === 0 ? readProbe(tried.stdout.trim().split('\n').at(-1) ?? '') : null
+  return {
+    text: t(`已添加健康检查 ${c.host}/${c.name}：${sayTry(said)}。之后每 30 秒查一次`, `Added health check ${c.host}/${c.name}: ${sayTry(said)}. Asked every 30 s from now on.`),
+    next: { ...current, checks: [...current.checks.filter(x => x.host !== c.host || x.name !== c.name), c] },
+  }
 }
 
 type Doers = Readonly<{
@@ -59,5 +82,5 @@ export async function answer($: EngineInterface, args: string, current: Config |
     const id = Number(first?.replace('#', ''))
     return (await doers.retry(id)) ? t(`#${id} 已重新排队`, `#${id} is queued again.`) : t('只能在负责监听的窗口里重试没修好、只分析过、已关闭或已撤销的异常。用法：/scout retry <编号>', 'Only the window that listens can retry, and only an error that failed, was analysed, closed or undone. Usage: /scout retry <number>')
   }
-  return t('add / remove / check / pause / resume / retry / panel，留空看状态', 'add / remove / check / pause / resume / retry / panel, or nothing for the status')
+  return t('add / remove / check / health / pause / resume / retry / panel，留空看状态', 'add / remove / check / health / pause / resume / retry / panel, or nothing for the status')
 }

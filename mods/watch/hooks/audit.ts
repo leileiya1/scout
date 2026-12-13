@@ -54,6 +54,8 @@ export function changed(was: Config, now: Config): string[] {
     ...added(now.autoMerge, was.autoMerge).map(r => t(`关闭 ${nameOf(r)} 的小问题自动合并`, `Auto-merge off for ${nameOf(r)}`)),
     ...added(was.muted, now.muted).map(m => t(`不再通知 ${m}`, `Muted ${m}`)),
     ...added(now.muted, was.muted).map(m => t(`恢复通知 ${m}`, `Unmuted ${m}`)),
+    ...added(was.checks.map(c => `${c.host}/${c.name}`), now.checks.map(c => `${c.host}/${c.name}`)).map(x => t(`加了健康检查 ${x}（${now.checks.find(c => `${c.host}/${c.name}` === x)!.url}）`, `Added health check ${x} (${now.checks.find(c => `${c.host}/${c.name}` === x)!.url})`)),
+    ...added(now.checks.map(c => `${c.host}/${c.name}`), was.checks.map(c => `${c.host}/${c.name}`)).map(x => t(`删掉了健康检查 ${x}`, `Removed health check ${x}`)),
     ...Object.entries(now.maintenance).filter(([h, w]) => JSON.stringify(was.maintenance[h]) !== JSON.stringify(w)).map(([h, w]) => (was.maintenance[h]?.from === w.from && w.until < was.maintenance[h]!.until ? t(`结束 ${h} 的维护`, `Ended maintenance on ${h}`) : t(`${h} 进入维护，到 ${hm(w.until)}`, `Maintenance on ${h} until ${hm(w.until)}`))),
     ...(was.isPaused !== now.isPaused ? [now.isPaused ? t('暂停全部监听', 'Paused all watching') : t('恢复监听', 'Resumed watching')] : []),
     ...(was.isQuiet !== now.isQuiet ? [now.isQuiet ? t('关闭系统通知', 'Turned notifications off') : t('打开系统通知', 'Turned notifications on')] : []),

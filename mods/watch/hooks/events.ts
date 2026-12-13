@@ -8,6 +8,7 @@ import { isHandled } from './restart'
 import { fixBehind, kindOf, sayCause } from './story'
 import { t } from './i18n'
 import type { Stats } from './metrics'
+import { sayHealth, sayTrouble } from './health'
 import type { Machine } from './view'
 
 export type Level = 'bad' | 'warn' | 'good' | 'info'
@@ -31,7 +32,7 @@ type Usual = Readonly<{ mean: number; n: number; isHigh: boolean; at: number }>
 // Half an hour of measures before anything counts as unusual; after that, about the last hour weighs most.
 const LEARN = 120
 const WEIGH = 240
-type Seen = { isLost: boolean; days: number | null; disk: number; memory: number; cpu: Usual; boxes: Map<string, { isRunning: boolean; isUnhealthy: boolean; uptime: number | null; id: string }> | null }
+type Seen = { isLost: boolean; days: number | null; disk: number; memory: number; cpu: Usual; checks: Map<string, string>; boxes: Map<string, { isRunning: boolean; isUnhealthy: boolean; uptime: number | null; id: string }> | null }
 
 export function readEvents(text: string | null, now: number): Event[] {
   try {
@@ -65,6 +66,22 @@ export function createJournal(saved: Event[]) {
     return { mean: u.mean + (cpu - u.mean) / Math.min(n, WEIGH), n, isHigh: false, at }
   }
 
+  // 健康检查：没有响应、变慢、恢复各说一次。“等待”（刚开始、只失败一次、服务器没连上）不算变化，沿用上次的结论，
+  // 所以断线重连后同一个故障不会再报一遍。事件挂在检查的名字下（box），静音、合并通知都按它走。
+  function seeChecks(out: Event[], m: Machine, was: Map<string, string> | undefined, now: number): Map<string, string> {
+    const seen = new Map<string, string>()
+    for (const h of m.checks) {
+      const before = was?.get(h.name)
+      const state = h.state === 'waiting' ? before : h.state
+      if (state) seen.set(h.name, state)
+      if (state === before || h.state === 'waiting') continue
+      if (h.state === 'down') add(out, now, 'bad', m.host, h.name, 'check-down', sayTrouble(h))
+      else if (h.state === 'slow') add(out, now, 'warn', m.host, h.name, 'check-slow', sayTrouble(h))
+      else if (h.state === 'up' && (before === 'down' || before === 'slow')) add(out, now, 'good', m.host, h.name, 'check-ok', t(`恢复了，${sayHealth(h)}`, `answering again, ${sayHealth(h)}`))
+    }
+    return seen
+  }
+
   function seeMachine(out: Event[], m: Machine, now: number) {
     const was = machines.get(m.host)
     const s = m.isUp ? m.stats : null
@@ -72,7 +89,8 @@ export function createJournal(saved: Event[]) {
     const days = m.forecast?.state === 'filling' ? m.forecast.days : m.forecast ? Infinity : null
     const usual = was?.cpu ?? { mean: 0, n: 0, isHigh: false, at: 0 }
     const cpu = s && s.cpu !== null && m.statsAt !== usual.at ? seeCpu(out, m.host, s, usual, now, m.statsAt) : usual
-    machines.set(m.host, { isLost: m.isLost, days: days ?? was?.days ?? null, disk: s?.disk ?? was?.disk ?? 0, memory: s?.memory ?? was?.memory ?? 0, cpu, boxes: boxes ?? was?.boxes ?? null })
+    const checks = seeChecks(out, m, was?.checks, now)
+    machines.set(m.host, { isLost: m.isLost, days: days ?? was?.days ?? null, disk: s?.disk ?? was?.disk ?? 0, memory: s?.memory ?? was?.memory ?? 0, cpu, checks, boxes: boxes ?? was?.boxes ?? null })
     if (!was) {
       if (m.isLost) add(out, now, 'bad', m.host, '', 'lost', t('连不上', 'cannot be reached'))
       return

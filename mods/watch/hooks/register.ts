@@ -13,7 +13,7 @@ import { dropProbe, plan, probesOf, run as runProbe, send as sendProbe } from '.
 import { fix } from './fix'
 import { leftAfter, maintain, maintaining } from './maintenance'
 import { emptyBook, ignore, keepPr, openBook, retry, sendBack, standing, takeNext, titleOf, type Book, type Incident } from './incidents'
-import { watch, type Listening, type Server } from './listen'
+import { signatureOf, watch, type Listening, type Server } from './listen'
 import { again as againOf, busy, later as laterOf, pending, perform as performOf, said, takeBack, type Pressing } from './presses'
 import { machinesOf as xmachinesOf, runningOf } from './machines'
 import { autoMerges, followDeploys } from './autopilot'
@@ -119,11 +119,14 @@ async function reconcile($: EngineInterface) {
   problem = next ? '' : t('~/.aiops-watch/config.json 格式不对，已停止监听', '~/.aiops-watch/config.json is not valid; watching stopped')
   config = next
   setLang(next?.lang)
-  const wanted = new Map(next && !next.isPaused ? allHosts(next).map(host => [host, next.targets.filter(t => t.host === host)]) : [])
-  for (const [host, server] of [...servers]) if (JSON.stringify(wanted.get(host)) !== server.signature) stopServer(host)
-  for (const [host, targets] of wanted) {
+  const wanted = new Map(next && !next.isPaused ? allHosts(next).map(host => [host, { targets: next.targets.filter(t => t.host === host), checks: next.checks.filter(c => c.host === host) }]) : [])
+  for (const [host, server] of [...servers]) {
+    const w = wanted.get(host)
+    if (!w || signatureOf(w.targets, w.checks) !== server.signature) stopServer(host)
+  }
+  for (const [host, { targets, checks }] of wanted) {
     if (servers.has(host)) continue
-    servers.set(host, watch($, host, targets, listening($)))
+    servers.set(host, watch($, host, targets, checks, listening($)))
   }
   await save($)
 }
@@ -336,7 +339,7 @@ export const register: Register = on => {
     if (await $.env.get('AIOPS_WATCH_CHILD')) return next(e)
     home = (await $.env.get('AIOPS_WATCH_HOME')) ?? `${await $.env.get('HOME')}/.aiops-watch`
     setLang(parseConfig(await readText($, `${home}/config.json`))?.lang)
-    await $.command.register({ name: 'scout', description: t('服务异常监听：add / remove / check / pause / resume / retry / panel，留空看状态', 'Watch servers and fix their errors: add / remove / check / pause / resume / retry / panel, or nothing for the status') })
+    await $.command.register({ name: 'scout', description: t('服务异常监听：add / remove / check / health / pause / resume / retry / panel，留空看状态', 'Watch servers and fix their errors: add / remove / check / health / pause / resume / retry / panel, or nothing for the status') })
     const started = await next(e)
     // A script's `claude -p` has nobody to show anything, and would be gone in the middle of a fix.
     const isSeen = e.isInteractive || (await $.session.surfaces()).length > 0 || (await $.env.get('AIOPS_WATCH_HOME')) !== undefined
@@ -450,6 +453,14 @@ export const register: Register = on => {
       auto: async repo => change($, toggleAuto(repo, await $.clock.now())),
       quiet: () => change($, c => ({ ...c, isQuiet: !c.isQuiet })),
       maintain: async (host, minutes) => change($, maintain(host, minutes, await $.clock.now())),
+      // 和 /scout health 走同一条路：同样的校验、同样只认已连接的服务器。添加的结果写在输入框下面。
+      health: async (host, what, text) => {
+        if (what === 'remove') return command($, `health remove ${host} ${text}`)
+        notes.set(`health-${host}`, t('正在试这个地址…', 'Trying the address…'))
+        redraw()
+        notes.set(`health-${host}`, await command($, `health ${host} ${text.trim()}`))
+        redraw()
+      },
       claim: () => claim($),
     }
     return e.surface === 'mobile' ? drawPhone(ui, v, act) : drawPanel(ui, Svg, v, e.props.bodyColumns, act)

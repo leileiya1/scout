@@ -6,9 +6,11 @@ const TRACK = '#8e8e9333'
 // Each measure its own color while there is nothing wrong with it.
 export const HUES = { cpu: '#3b8cf5', memory: '#8f6ff0', disk: '#20a9a0' } as const
 const round = (n: number) => Math.round(n * 100) / 100
-// 桌面端按 source 字符串认图：source 变了就重新加载这张图（短暂空白，动画从头开始）。所以一次性的动画只在被告知
-// 刚刚变化时（`isNew`）才出现；循环动画不再把当前时间写进 source，同样的状态永远是同一串标记，重绘时图片保持不动，
-// 不会因为每次重绘都换图而闪烁、打断滚动。代价是图片真被换掉时循环动画从头开始，这无关紧要。要求减少动效的人看不到动画。
+// 桌面端按 source 字符串认图：source 变了就重新加载这张图（短暂空白，动画从头开始）。所以 source 只能取决于画出来的样子：
+// 循环动画不把当前时间写进去；读数图（条、表盘、柱）一律带着“从上一个值长到这个值”的动画，且数值先取整到整像素/整百分点，
+// 两次采样之间的任何重绘都得到同一串标记、图片不动，只有画面真的变了才换图，换图时顺带播一次动画。
+// 不再按“是否刚到”决定带不带动画：那样同一组数在 0.7 秒后会再换一次图，滚动时整页图表一起闪。
+// 调用处必须给每张图固定 width/height，换图的那一瞬间才不会塌成 0 高、把下面的内容顶上顶下。要求减少动效的人看不到动画。
 const moving = (css: string) => `<style>@media (prefers-reduced-motion:no-preference){${css}}</style>`
 const endless = (name: string, seconds: number, how: string) => `animation:${name} ${seconds}s ${how} infinite`
 const EASE = 'cubic-bezier(.2,.8,.2,1)'
@@ -68,10 +70,13 @@ export function stepsSvg(steps: readonly Stepped[], width: number, withLabels: b
 }
 
 // One square per server.
+const [CELL, CELL_GAP] = [14, 4]
+// 方格图的宽高：调用处拿它给 Svg 定尺寸，换图时不塌。
+export const cellsSize = (count: number, perRow: number): [number, number] =>
+  [Math.max(0, Math.min(count, perRow) * (CELL + CELL_GAP) - CELL_GAP), Math.max(0, Math.ceil(count / perRow) * (CELL + CELL_GAP) - CELL_GAP)]
 export function cellsSvg(colors: readonly string[], perRow: number): string {
-  const [size, gap] = [14, 4]
-  const rows = Math.ceil(colors.length / perRow)
-  return svg(Math.min(colors.length, perRow) * (size + gap) - gap, rows * (size + gap) - gap,
+  const [size, gap] = [CELL, CELL_GAP]
+  return svg(...cellsSize(colors.length, perRow),
     colors.map((color, n) => `<rect x="${(n % perRow) * (size + gap)}" y="${Math.floor(n / perRow) * (size + gap)}" width="${size}" height="${size}" rx="4" fill="${color}"/>`).join(''))
 }
 
@@ -150,30 +155,32 @@ const within = (percent: number) => Math.min(100, Math.max(0, percent))
 
 // `was` is where it starts from, null to stand still.
 export function barSvg(percent: number, was: number | null, width: number, height: number, color: string): string {
-  const long = (p: number) => (p > 0 ? Math.max(height, round((within(p) / 100) * width)) : 0)
+  const long = (p: number) => (p > 0 ? Math.max(height, Math.round((within(p) / 100) * width)) : 0)
   return svg(width, height, `${was === null ? '' : moving(`@keyframes b{from{width:${long(was)}px}}.b{animation:b .8s ${EASE}}`)}<rect width="${width}" height="${height}" rx="${height / 2}" fill="${TRACK}"/>` + (percent > 0 ? `<rect class="b" width="${long(percent)}" height="${height}" rx="${height / 2}" fill="${color}"/>` : ''))
 }
 
 // A small dial with what it measures inside.
 export function dialSvg(line: Line, percent: number, was: number | null, size: number): string {
-  return svg(size, size, `${was === null ? '' : moving(`@keyframes g{from{stroke-dasharray:${round(within(was))} 100}}.g{animation:g .8s ${EASE}}`)}<g fill="none" stroke-width="3" stroke-linecap="round"><circle cx="16" cy="16" r="14" stroke="${TRACK}"/>` +
-    (percent > 0 ? `<circle class="g" cx="16" cy="16" r="14" pathLength="100" stroke-dasharray="${round(within(percent))} 100" transform="rotate(-90 16 16)" stroke="${heat(percent)}"/>` : '') +
+  const whole = (p: number) => Math.round(within(p))
+  return svg(size, size, `${was === null ? '' : moving(`@keyframes g{from{stroke-dasharray:${whole(was)} 100}}.g{animation:g .8s ${EASE}}`)}<g fill="none" stroke-width="3" stroke-linecap="round"><circle cx="16" cy="16" r="14" stroke="${TRACK}"/>` +
+    (percent > 0 ? `<circle class="g" cx="16" cy="16" r="14" pathLength="100" stroke-dasharray="${whole(percent)} 100" transform="rotate(-90 16 16)" stroke="${heat(percent)}"/>` : '') +
     `</g><g transform="translate(8.500 8.500) scale(.94)" fill="none" stroke="#8e8e93" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round">${LINES[line]}</g>`, '0 0 32 32')
 }
 
 // Three measures, three shapes of one size, each filled from 0 to 100 so that full looks full.
 
 // What comes and goes: a column for each of the last minutes' measures, the newest at the right.
-export function columnsSvg(values: readonly number[], slots: number, width: number, height: number, color: string, isNew: boolean): string {
+// 最新一列从右边滑进来；同一组数画出来永远是同一张图，所以只在新采样到达时滑一次。
+export function columnsSvg(values: readonly number[], slots: number, width: number, height: number, color: string): string {
   const step = width / slots
   const wide = round(step * 0.62)
   const shown = values.slice(-slots)
   const column = (slot: number, v: number) => {
-    const tall = Math.max(wide, round((within(v) / 100) * height))
+    const tall = Math.max(wide, Math.round((within(v) / 100) * height))
     return `<rect x="${round(slot * step + (step - wide) / 2)}" y="${round(height - tall)}" width="${wide}" height="${tall}" rx="${round(wide / 2)}"/>`
   }
   return svg(width, height,
-    `${isNew ? moving(`@keyframes t{from{transform:translateX(${round(step)}px)}}.t{animation:t .6s ${EASE}}`) : ''}<g fill="${TRACK}" opacity=".6">${Array.from({ length: slots }, (_, n) => column(n, 100)).join('')}</g>` +
+    `${moving(`@keyframes t{from{transform:translateX(${round(step)}px)}}.t{animation:t .6s ${EASE}}`)}<g fill="${TRACK}" opacity=".6">${Array.from({ length: slots }, (_, n) => column(n, 100)).join('')}</g>` +
     `<g class="t" fill="${color}">${shown.map((v, n) => column(slots - shown.length + n, v)).join('')}</g>`)
 }
 
@@ -189,7 +196,7 @@ export function chipSvg(percent: number, width: number, height: number, color: s
 // What fills up: a drive with its level.
 export function driveSvg(percent: number, width: number, height: number, color: string): string {
   const [edge, r] = [3, 9]
-  const long = round((within(percent) / 100) * (width - edge * 2))
+  const long = Math.round((within(percent) / 100) * (width - edge * 2))
   return svg(width, height, `<rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="${r}" fill="none" stroke="${TRACK}" stroke-width="2"/>` +
     (long > 0 ? `<rect x="${edge + 1}" y="${edge + 1}" width="${Math.max(6, long - 2)}" height="${height - edge * 2 - 2}" rx="${r - edge}" fill="${color}"/>` : ''))
 }
