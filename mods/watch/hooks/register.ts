@@ -6,6 +6,8 @@ import { audit, auditOf, changed } from './audit'
 import { answer } from './commands'
 import { createHistory, readHistory, readUse } from './disk'
 import { createSeries, readSeries, type Range } from './series'
+import type { Metric } from './rank'
+import { MANY } from './roster'
 import { createJournal, readEvents, tell, tellAloud } from './events'
 import { adopt, connect, disconnect, link, type Hosts } from './hosts'
 import { sendDigest } from './digest'
@@ -68,6 +70,7 @@ let disks = createHistory({})
 // CPU、内存的 7 天历史（series.ts）；画图的范围是这个窗口自己的选择。
 let metrics = createSeries({})
 let historyRange: Range = '24h'
+let rankBy: Metric = 'cpu'
 let drawn = ''
 const askedAt = new Map<number, number>()
 let saved = ''
@@ -287,7 +290,7 @@ async function look($: EngineInterface): Promise<View> {
   const g = groups({ incidents: b.incidents, project })
   const opened = openedOf({ incidents: b.incidents, project }, chosen)
   return {
-    now, isLeader, isClaiming: !isLeader && now - claimedAt < CLAIM_MS, turnedAt, tab: tab !== 'first' ? tab : g.yours.length + g.working.length > 0 ? 'todo' : 'servers', project, isWriting, areTestsShown, roster, busy, said, opened, openMachines, closedMachines, openStopped, folds, openBox, notes, logs: logsOf(openBox), search: searchOf(), advice: adviceOf(openBox), restart: jobOf(openBox),
+    now, isLeader, isClaiming: !isLeader && now - claimedAt < CLAIM_MS, turnedAt, tab: tab !== 'first' ? tab : g.yours.length + g.working.length > 0 ? 'todo' : 'servers', project, isWriting, areTestsShown, roster, busy, said, opened, openMachines, closedMachines, openStopped, folds, openBox, notes, logs: logsOf(openBox), search: searchOf(), rankBy, advice: adviceOf(openBox), restart: jobOf(openBox),
     pending: new Map([...pending].map(([id, p]) => [id, { kind: p.kind, left: Math.max(0, p.at - now) }])),
     diff: diffOf(b.incidents.find(i => i.id === opened)?.pr),
     problem: problem || (c ? '' : t('~/.aiops-watch/config.json 格式不对', '~/.aiops-watch/config.json is not valid')),
@@ -400,6 +403,22 @@ export const register: Register = on => {
       },
       roster: change => redraw(roster = { ...roster, ...change }),
       historyRange: range => redraw(historyRange = range),
+      rankBy: metric => redraw(rankBy = metric),
+      // 列表模式里是选中那台，卡片模式里是展开那张卡片；再展开那个容器（读它的日志），已经展开的不收起。
+      reveal: (host, box) => {
+        if (v.machines.length > MANY) roster = { ...roster, picked: host }
+        else {
+          openMachines.add(host)
+          closedMachines.delete(host)
+        }
+        const id = `${host}/${box}`
+        if (openBox !== id) {
+          openBox = id
+          void readLogs($, id, config?.targets.find(t => idOf(t) === id)?.source)
+          dropAdvice()
+        }
+        redraw()
+      },
       search: (what, value = '', places = []) => {
         const s = searchOf()
         if (what === 'run') return runSearch($, value, places)
