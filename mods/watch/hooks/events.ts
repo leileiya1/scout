@@ -202,7 +202,7 @@ export function createJournal(saved: Event[]) {
 export function tell($: EngineInterface, i: Incident) {
   if (standing(i) !== 'yours') return
   const says = i.trouble ? t('没有按意见改成，PR 保持原样', 'could not make the change you asked; the PR stays as it was') : i.status === 'failed' ? t('没能修好，需要你处理', 'not fixed, needs you')
-    : i.status === 'analysed' ? t('分析完成，看建议', 'analysed, see the advice') : i.verdict?.size === 'small' ? t('已修好，是小问题，等你合并', 'fixed, small, waiting for your merge') : t('已修好，等你看过再合并', 'fixed, waiting for your look before merging')
+    : i.status === 'analysed' ? i.isFixedSince ? t('新代码已修好，重新部署就行', 'fixed in newer code; release it') : t('分析完成，看建议', 'analysed, see the advice') : i.verdict?.size === 'small' ? t('已修好，是小问题，等你合并', 'fixed, small, waiting for your merge') : t('已修好，等你看过再合并', 'fixed, waiting for your look before merging')
   $.ui.toast(`Scout: ${titleOf(i)} ${says}`)
 }
 

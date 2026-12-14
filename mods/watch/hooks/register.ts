@@ -176,7 +176,7 @@ async function work($: EngineInterface) {
     else if (result.status === 'pushed') Object.assign(incident, result, { step: '', isAsked: false, opinion: '', trouble: '' })
     else keepPr(incident, t(`没有按意见改成：${result.note}`, `Could not make the change you asked: ${result.note}`))
     tell($, incident)
-    audit('claude', incident.pr ? t(`修好了，开了 PR #${incident.pr.number}`, `Fixed, opened PR #${incident.pr.number}`) : incident.status === 'pushed' ? t('修好了，推送了分支', 'Fixed, pushed a branch') : incident.status === 'analysed' ? t('分析完了，不是代码问题', 'Analysed: not a code problem') : t('没修好', 'Not fixed'), titleOf(incident), incident.trouble || incident.note)
+    audit('claude', incident.pr ? t(`修好了，开了 PR #${incident.pr.number}`, `Fixed, opened PR #${incident.pr.number}`) : incident.status === 'pushed' ? t('修好了，推送了分支', 'Fixed, pushed a branch') : incident.status === 'analysed' ? incident.isFixedSince ? t('新代码里已经修好了，重新部署就行', 'Already fixed in newer code; release it') : t('分析完了，不是代码问题', 'Analysed: not a code problem') : t('没修好', 'Not fixed'), titleOf(incident), incident.trouble || incident.note)
   } catch {
     retry(incident)
   } finally {

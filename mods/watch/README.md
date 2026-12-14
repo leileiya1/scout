@@ -42,6 +42,8 @@ Below the server cards, “Top containers” lists the 10 busiest running contai
 
 **Fixing.** A background Claude works on a temporary clone in a sandbox, with no network and no access to your credentials. It can write only in that clone, in a cache folder beside it, and in new folders made by `mktemp`. It writes a test that fails, fixes the code, and Scout runs your tests again. A second Claude reviews the change. Scout pushes a `fix/` branch and opens a PR; it never pushes to `main` and never force-pushes. At most 15 minutes and $2 per fix, and 5 fixes an hour by default.
 
+**When the server runs older code.** The fix is always made on the latest `main`. When the server runs an earlier commit and the failing file changed since, Claude also gets that commit's code around the failing line and what changed in the file since, so a line that moved is not misread. If the latest code already fixed it, nothing is changed and the error says "fixed in newer code; release it". The running commit comes from the image's `org.opencontainers.image.revision` label, or for a systemd service from the `.git` of its working folder (only `HEAD` and the branch file are read; git is not run there). When it is unknown, the error says so, as its line may not match the latest code.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/fixes-dark.png">
   <img src="docs/fixes.png" alt="The list of problems with a fix opened: what it changes, why it counts as small, and where the error was seen">

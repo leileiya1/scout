@@ -114,16 +114,32 @@ trap '' PIPE
 ${SHIM}
 # A service or a file has no time of its own on each line: each gets the time it is read. Read from now on.
 stamp() { while IFS= read -r l; do printf '%s %s %s\\n' "$1" "$(date -u +%Y-%m-%dT%H:%M:%S.%NZ)" "$l"; done; }
+# 服务跑的是哪个提交：从它的工作目录往上找 .git，只读 HEAD 和它指向的分支文件，不运行 git。读不到就空着。
+commit_of() {
+  d=$(systemctl show -p WorkingDirectory --value "$1" 2>/dev/null)
+  case $d in /*) ;; *) return ;; esac
+  while [ -n "$d" ] && [ ! -e "$d/.git" ]; do d=\${d%/*}; done
+  g="$d/.git"
+  [ -f "$g/HEAD" ] || return
+  h=$(head -c 100 "$g/HEAD" 2>/dev/null)
+  case $h in
+    'ref: refs/heads/'*)
+      r=\${h#ref: }
+      case $r in *..*|*[!A-Za-z0-9._/-]*) return ;; esac
+      if [ -f "$g/$r" ]; then head -c 40 "$g/$r"; else awk -v r="$r" '$2 == r { printf "%s", $1; exit }' "$g/packed-refs" 2>/dev/null; fi ;;
+    *) printf '%s' "$h" | head -c 40 ;;
+  esac
+}
 follow_unit() {
   n=$1 u=$2 was=''
-  echo "$n @$(date -u +%Y-%m-%dT%H:%M:%S.%NZ) "
+  echo "$n @$(date -u +%Y-%m-%dT%H:%M:%S.%NZ) $(commit_of "$u")"
   journalctl -u "$u" -f -n 0 -o cat 2>&1 | stamp "$n" &
   while :; do
     a=$(systemctl show -p ActiveState --value "$u" 2>/dev/null)
     if [ "$a" != "$was" ]; then
       case $a in
         failed|inactive) [ -n "$was" ] && echo "$n !exited $(systemctl show -p ExecMainStatus --value "$u") false $(date -u +%Y-%m-%dT%H:%M:%S)" ;;
-        active) [ -n "$was" ] && echo "$n @$(date -u +%Y-%m-%dT%H:%M:%S.%NZ) " ;;
+        active) [ -n "$was" ] && echo "$n @$(date -u +%Y-%m-%dT%H:%M:%S.%NZ) $(commit_of "$u")" ;;
       esac
       was=$a
     fi

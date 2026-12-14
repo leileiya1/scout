@@ -57,6 +57,8 @@ export type Incident = {
   isIgnored?: boolean
   // When its pull request was seen merged, for what came after.
   mergedAt?: number | null
+  // 线上跑的是旧版本，主分支里已经修好了：不用再改，重新部署就行。
+  isFixedSince?: boolean
 }
 export type Book = {
   version: 1

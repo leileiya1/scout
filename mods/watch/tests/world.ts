@@ -78,6 +78,8 @@ type Options = {
   cert?: string
   // 日志搜索：每台服务器回什么（输出，退出码）。
   search?: Record<string, readonly [string, number?]>
+  // `git show <提交>:<文件>` 给出的线上那一版文件。
+  shown?: string
 }
 
 export function world(on: On, o: Options = {}) {
@@ -181,6 +183,7 @@ export function world(on: On, o: Options = {}) {
       if (a.includes('ls-files')) return done((o.tracked ?? []).join('\0'))
       if (a.includes('ls-tree')) return done(o.hasCi === false ? '' : '.github/workflows/test.yml\n')
       if (a.includes('symbolic-ref')) return done('main\n')
+      if (a.includes('show')) return done(o.shown ?? '')
       const changed = (o.changed ?? ['2 0 shop/cart.py', '+9 0 tests/test_empty.py']).map(c => ({ isNew: c[0] === '+', c: c.replace('+', '').split(' ') }))
       if (a.includes('--numstat')) return done(changed.map(x => x.c.join('\t') + '\0').join(''))
       if (a.includes('--name-only')) return done(changed.filter(x => x.isNew).map(x => x.c[2] + '\0').join(''))

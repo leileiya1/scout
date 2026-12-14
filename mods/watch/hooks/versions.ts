@@ -81,3 +81,21 @@ export function versionSays(i: Incident, machines: readonly Machine[], incidents
   const others = clean.map(g => t(`跑 ${g.version} 的 ${sayHosts(g.hosts)}`, `${sayHosts(g.hosts)} on ${g.version}`)).join(t('、', ', '))
   return t(`只在跑 ${bad[0]!.version} 的 ${count} 台上出现，${others} 没有`, `Only on ${count} running ${bad[0]!.version}; not on ${others}`)
 }
+
+/**
+ * 异常详情里的一句：一处都不知道线上跑的是哪个提交时，报错的行号可能和最新代码对不上，说出来并告诉怎么补上。
+ * 只对有行号的崩溃说；退出没有行号。服务（systemd）从它工作目录的 .git 读提交号，镜像从
+ * org.opencontainers.image.revision 标签读；只读日志文件的没有办法知道，只说对不上的可能。
+ */
+export function unknownSays(i: Incident, machines: readonly Machine[]): string | null {
+  if (i.finding.kind !== 'crash' || i.isIgnored || i.finding.commit !== null || Object.values(i.seen).some(s => s.commit !== null)) return null
+  const kinds = new Set(i.places.map(p => {
+    const [host, name] = p.split('/')
+    return machines.find(m => m.host === host)?.boxes.find(b => b.name === name)?.source?.kind ?? 'container'
+  }))
+  const head = t('不知道线上跑的是哪个版本，行号可能和最新代码对不上', 'Which version runs there is unknown, so the line may not match the latest code')
+  if (kinds.size !== 1 || kinds.has('file')) return head
+  return kinds.has('service')
+    ? t(`${head}。让服务的工作目录是一个 git 仓库，就能对上`, `${head}. Run the service from a git checkout to match it`)
+    : t(`${head}。给镜像加上 org.opencontainers.image.revision 标签，就能对上`, `${head}. Label the image with org.opencontainers.image.revision to match it`)
+}

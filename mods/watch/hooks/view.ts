@@ -184,6 +184,7 @@ export function look(i: Incident): { mark: string; color: string; says: string }
   }
   if (i.pr?.state === 'closed') return { mark: '×', color: 'inactive', says: t(`已关闭 #${i.pr.number}`, `closed #${i.pr.number}`) }
   if (i.status === 'failed') return { mark: '▲', color: 'error', says: i.isSeen ? t('没修好，已知道', 'not fixed, seen') : t('没修好，需要你处理', 'not fixed, needs you') }
+  if (i.status === 'analysed' && i.isFixedSince) return { mark: '◇', color: 'warning', says: i.isSeen ? t('新代码已修好，已知道', 'fixed in newer code, seen') : t('新代码已修好，重新部署就行', 'fixed in newer code; release it') }
   if (i.status === 'analysed') return { mark: '◇', color: 'warning', says: i.isSeen ? t('分析过，已知道', 'analysed, seen') : t('看建议', 'see the advice') }
   if (!i.pr) return { mark: '◆', color: 'warning', says: t('分支已推送，等你合并', 'branch pushed, waiting for your merge') }
   if (i.trouble) return { mark: '▲', color: 'warning', says: t(`没有按意见改成，#${i.pr.number} 保持原样`, `could not rework; #${i.pr.number} stays as it was`) }
@@ -207,7 +208,7 @@ export function stepsOf(i: Incident): Step[] {
   if (i.status === 'waiting') return s([found, 'todo'], back)
   if (i.status === 'fixing') return s([found, 'now'], back)
   if (i.status === 'failed') return s([found, 'bad', 'off', 'off', 'off', 'off'], { ...back, 1: t('没修好', 'Not fixed') })
-  if (i.status === 'analysed') return s([found, 'wait', 'off', 'off', 'off', 'off'], { 1: t('看建议', 'Advice') })
+  if (i.status === 'analysed') return s([found, 'wait', 'off', 'off', 'off', 'off'], { 1: i.isFixedSince ? t('已修在新版', 'Fixed later') : t('看建议', 'Advice') })
   if (i.undo?.state === 'merged') return s(['done', 'done', 'done', 'off', 'off', 'off'], { 3: t('已撤销', 'Undone') })
   if (i.pr?.state === 'closed') return s(['done', 'done', 'done', 'off', 'off', 'off'], { 3: t('不要了', 'Dropped') })
   if (i.pr?.state === 'merged') {
