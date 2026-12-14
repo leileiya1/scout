@@ -98,7 +98,7 @@ try:
         (root / "window").mkdir()
         cli = subprocess.Popen(["claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--plugin-dir", str(here.parents[1] / "mods/watch"),
                                 "--setting-sources", "project", "--strict-mcp-config", "--permission-mode", "dontAsk", "--max-budget-usd", "1"],
-                               cwd=root / "window", stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(root / "window.err", "w"), text=True, env={**os.environ, "AIOPS_WATCH_HOME": str(aiops)})
+                               cwd=root / "window", stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(root / "window.err", "w"), text=True, env={**os.environ, "SCOUT_HOME": str(aiops)})
         threading.Thread(target=lambda: [results.append(m) for m in map(json.loads, cli.stdout) if m["type"] == "result"], daemon=True).start()
 
         def scout(command):

@@ -11,7 +11,7 @@ setLang('zh')
 const H = 3_600_000
 const TB = 1_000_000_000 // KiB
 const pane = () => ({
-  surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch',
+  surface: 'desktop' as const, plugin: 'scout', component: 'Pane' as const, requestId: 'scout',
   props: { title: 'Scout', isFocused: false, bodyColumns: 68, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} },
 })
 const text = (of: string) => ({ type: 'Text' as const, text: new RegExp(of) })

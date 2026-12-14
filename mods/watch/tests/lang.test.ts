@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { begin, configText, hello, HOME, log, target, trace, world } from './world'
 
 const pane = () => ({
-  surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch',
+  surface: 'desktop' as const, plugin: 'scout', component: 'Pane' as const, requestId: 'scout',
   props: { title: 'Scout', isFocused: false, bodyColumns: 68, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} },
 })
 const text = (of: string) => ({ type: 'Text' as const, text: new RegExp(of) })

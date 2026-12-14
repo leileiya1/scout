@@ -8,7 +8,7 @@ import { setLang } from '../hooks/i18n'
 setLang('zh')
 
 const pane = (surface: 'desktop' | 'terminal') => ({
-  surface, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch',
+  surface, plugin: 'scout', component: 'Pane' as const, requestId: 'scout',
   props: { title: 'Scout', isFocused: false, bodyColumns: 68, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} },
 })
 const text = (of: string) => ({ type: 'Text' as const, text: new RegExp(of) })

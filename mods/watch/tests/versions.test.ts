@@ -7,7 +7,7 @@ import { begin, configText, hello, HOME, log, target, trace, world } from './wor
 
 setLang('zh')
 
-const pane = { surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch', props: { title: 'Scout', isFocused: false, bodyColumns: 100, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} } }
+const pane = { surface: 'desktop' as const, plugin: 'scout', component: 'Pane' as const, requestId: 'scout', props: { title: 'Scout', isFocused: false, bodyColumns: 100, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} } }
 const gone = (text: string) => ({ type: 'Text' as const, text: new RegExp(text) })
 
 // 一台服务器：被监听的容器带提交号，其余容器只有镜像名。

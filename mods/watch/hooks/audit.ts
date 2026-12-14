@@ -1,5 +1,5 @@
 // Everything done that changes something, and by whom: the person's presses, what Scout did by itself, and what Claude
-// was given to do. Kept for 90 days in ~/.aiops-watch/audit.json. What was sent to Claude is described here, not kept:
+// was given to do. Kept for 90 days in ~/.scout/audit.json. What was sent to Claude is described here, not kept:
 // log lines are never written to disk.
 import type { EngineInterface } from 'claude-code'
 import { readText, writeText } from './around'

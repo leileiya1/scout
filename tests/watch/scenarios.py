@@ -93,7 +93,7 @@ try:
                      f"--label org.opencontainers.image.revision={main} {IMAGE} python -u /srv/clinic_main.py {mode}")
         made.append(name)
         remote(f"docker cp - {cid}:/", tar.getvalue())
-    window = Window(root / "window", {"AIOPS_WATCH_HOME": str(aiops)})
+    window = Window(root / "window", {"SCOUT_HOME": str(aiops)})
     for name in CONTAINERS:
         print(window.ask(f'add {host} {name} "{clinic}" root=/app -- python3 -m unittest'), flush=True)
     remote("docker start " + " ".join(CONTAINERS))

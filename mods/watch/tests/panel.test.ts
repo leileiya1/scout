@@ -7,7 +7,7 @@ import { setLang } from '../hooks/i18n'
 setLang('zh')
 
 const pane = (surface: 'desktop' | 'terminal' | 'vscode' | 'mobile', bodyColumns: number, placement: 'dock' | 'widget' = 'dock') => ({
-  surface, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch',
+  surface, plugin: 'scout', component: 'Pane' as const, requestId: 'scout',
   props: { title: 'Scout', isFocused: false, bodyColumns, placement, scroll: { offset: 0, bodyRows: 40 }, view: {} },
 })
 const files = { [`${HOME}/config.json`]: configText([target({ test: 'python3 -m unittest' }), target({ host: 'lab-2', container: 'shop-b' })]) }

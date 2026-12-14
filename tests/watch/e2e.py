@@ -1,5 +1,5 @@
 """The whole loop with a live Claude: two servers, one error on both, a second window, and an error while everything is closed.
-Uses the model, budget capped. The mod keeps its files in <new-dir>, not in ~/.aiops-watch.
+Uses the model, budget capped. The mod keeps its files in <new-dir>, not in ~/.scout.
 Usage: e2e.py <new-dir>                      servers are stand-ins on this machine
        e2e.py <new-dir> <ssh-name> <ssh-name>  throwaway containers on real servers
        e2e.py <new-dir> --github <owner/repo>  stand-in servers, but a real GitHub repository used for nothing else:
@@ -56,7 +56,7 @@ class Window:
             ["claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--plugin-dir", str(here.parents[1] / "mods/watch"),
              "--setting-sources", "project", "--strict-mcp-config", "--permission-mode", "dontAsk", "--max-budget-usd", "1"],
             cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(demo.root / f"{name}.err", "w"), text=True,
-            env={**os.environ, "AIOPS_WATCH_HOME": str(demo.root.resolve() / "aiops"), **env})
+            env={**os.environ, "SCOUT_HOME": str(demo.root.resolve() / "aiops"), **env})
         threading.Thread(target=self._read, daemon=True).start()
 
     def _read(self):

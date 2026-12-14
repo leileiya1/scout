@@ -20,7 +20,7 @@ const sandbox = (work: string, temp: string) => JSON.stringify({
     network: { allowedDomains: [], allowLocalBinding: true },
     filesystem: {
       allowWrite: [`${work}.tmp`, ...(/^\/[\w/+-]+$/.test(temp) ? [`/private${temp}/tmp.*`] : [])],
-      denyRead: ['~/.ssh', '~/.aws', '~/.config', '~/.gnupg', '~/.netrc', '~/.git-credentials', '~/.docker', '~/.kube', '~/.aiops-watch/*.json'],
+      denyRead: ['~/.ssh', '~/.aws', '~/.config', '~/.gnupg', '~/.netrc', '~/.git-credentials', '~/.docker', '~/.kube', '~/.scout/*.json', '~/.aiops-watch/*.json'],
     },
   },
 })
@@ -262,7 +262,7 @@ async function ask($: EngineInterface, cwd: string, model: string, tools: readon
   const child = $.process.spawn({
     argv: ['claude', '-p', '--restricted', '--strict-mcp-config', '--tools', ...tools, '--permission-mode', 'acceptEdits', '--settings', sandbox(cwd, temp),
       '--model', model, '--max-budget-usd', BUDGET_USD, '--no-session-persistence', '--output-format', 'json', '--json-schema', schema],
-    cwd, input, env: { AIOPS_WATCH_CHILD: '1', CLAUDE_CODE_PLUGIN_DIRS: '', ...caches((await $.env.get('HOME')) ?? '', `${cwd}.tmp`) },
+    cwd, input, env: { SCOUT_CHILD: '1', CLAUDE_CODE_PLUGIN_DIRS: '', ...caches((await $.env.get('HOME')) ?? '', `${cwd}.tmp`) },
   })
   let isLate = false
   const limit = $.clock.after(TIME_LIMIT_MS, () => {

@@ -97,7 +97,7 @@ type Doers = Readonly<{
 export async function answer($: EngineInterface, args: string, current: Config | null, userHome: string, doers: Doers): Promise<string> {
   const [verb = '', first] = args.trim().split(/\s+/)
   if (verb === '') return doers.status()
-  if (!current) return t('~/.aiops-watch/config.json 格式不对，请先改好或移走它', '~/.aiops-watch/config.json is not valid. Fix it or move it away first.')
+  if (!current) return t('~/.scout/config.json 格式不对，请先改好或移走它', '~/.scout/config.json is not valid. Fix it or move it away first.')
   const edited = await edit($, args, current, userHome)
   if (edited?.next) await doers.write(edited.next)
   if (edited) return edited.text

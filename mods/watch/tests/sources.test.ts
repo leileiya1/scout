@@ -54,7 +54,7 @@ test('the gear opens the settings; each is written at once', async ($, on) => {
   const w = world(on, { files: { [`${HOME}/config.json`]: configText([{ host: 'lab', container: 'shop', repo: '/code/shop', root: '/app', test: '' }]) } })
   await $.session.start(begin)
   await w.clock.advance(1000)
-  const ui = await $.ui.mount({ surface: 'desktop', plugin: 'aiops-watch', component: 'Pane', requestId: 'aiops-watch', props: { title: 'Scout', isFocused: false, bodyColumns: 68, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } })
+  const ui = await $.ui.mount({ surface: 'desktop', plugin: 'scout', component: 'Pane', requestId: 'scout', props: { title: 'Scout', isFocused: false, bodyColumns: 68, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } })
   expect(await ui.find({ key: 'set-model' })).toBeUndefined()
   await ui.press({ key: 'fold-settings' })
   await ui.select({ key: 'set-per-hour', value: '10' })
@@ -70,7 +70,7 @@ test('the first time, a welcome with the person\'s own servers to connect; it ca
   const w = world(on, { files: { '/h/.ssh/config': 'Host lab\n  HostName 10.0.0.9\n' } })
   await $.session.start(begin)
   await w.clock.advance(1000)
-  const pane = { surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch', props: { title: 'Scout', isFocused: false, bodyColumns: 68, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} } }
+  const pane = { surface: 'desktop' as const, plugin: 'scout', component: 'Pane' as const, requestId: 'scout', props: { title: 'Scout', isFocused: false, bodyColumns: 68, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} } }
   const ui = await $.ui.mount(pane)
   expect(await ui.find({ type: 'Text', text: /Welcome to Scout/ })).toBeDefined()
   await ui.press({ key: 'connect-lab' })

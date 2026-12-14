@@ -5,7 +5,7 @@ import { begin, configText, HOME, NOW, world } from './world'
 
 setLang('zh')
 
-const pane = { surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch', props: { title: 'Scout', isFocused: false, bodyColumns: 100, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} } }
+const pane = { surface: 'desktop' as const, plugin: 'scout', component: 'Pane' as const, requestId: 'scout', props: { title: 'Scout', isFocused: false, bodyColumns: 100, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} } }
 const text = (of: string) => ({ type: 'Text' as const, text: new RegExp(of) })
 const T = (s: number) => `2026-12-04T08:5${s}:00.000000000Z`
 const box = (name: string, extra: object = {}) => ({ name, project: '', state: 'Up 2 hours', isUp: true, ...extra })

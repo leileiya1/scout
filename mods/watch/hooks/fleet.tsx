@@ -113,7 +113,8 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
 
   const Columns = () => {
     const over = (line: Line, label: string, width: number) => <Box width={width} justifyContent="flex-end">{Svg ? <Svg source={lineSvg(line, 14)} width={14} height={14} alt={label} /> : <Text dimColor>{label}</Text>}</Box>
-    return <Box columnGap="sm" width="100%" justifyContent="flex-end">{over('cpu', 'CPU', 6)}{over('memory', tr('内存', 'Memory'), 8)}</Box>
+    // 和容器行同样的间距和左右留白，图标才正好落在数字的右端上方。
+    return <Box columnGap="xs" width="100%" justifyContent="flex-end" {...ROW}>{over('cpu', 'CPU', 6)}{over('memory', tr('内存', 'Memory'), 8)}</Box>
   }
   const Row = (m: Machine, c: Container) => {
     const id = `${m.host}/${c.name}`

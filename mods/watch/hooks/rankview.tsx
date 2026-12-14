@@ -44,10 +44,11 @@ export function makeRank(ui: Ui, v: Pick<View, 'machines' | 'rankBy'>, act: Pick
     const isMany = new Set(all.map(r => r.host)).size > 1
     return (
       <Box flexDirection="column" width="100%" marginTop="sm">
-        <Box columnGap="md" alignItems="center" width="100%">
+        {/* 两个切换按钮放进和行里数字同宽的格子、右对齐，正好在各自那列数字上方。 */}
+        <Box columnGap="sm" alignItems="center" width="100%">
           <Box flexGrow={1}><Text dimColor size="caption" weight="semibold">{tr('资源排行', 'Top containers')}</Text></Box>
-          {Switch('cpu')}
-          {Switch('memory')}
+          <Box width={6} justifyContent="flex-end" flexShrink={0}>{Switch('cpu')}</Box>
+          <Box width={8} justifyContent="flex-end" flexShrink={0}>{Switch('memory')}</Box>
         </Box>
         {ranking(all, v.rankBy).map((r, n) => Row(r, n, isMany))}
         {all.length > TOP && <Text size="caption" dimColor>{tr(`共 ${all.length} 个运行中的容器，列出前 ${TOP} 个`, `${all.length} running containers; the top ${TOP} are listed`)}</Text>}

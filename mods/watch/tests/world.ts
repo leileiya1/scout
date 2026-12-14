@@ -2,7 +2,7 @@
 import { mock } from 'claude-code/testing'
 import type { On, RenderSurface } from 'claude-code'
 
-export const HOME = '/h/.aiops-watch'
+export const HOME = '/h/.scout'
 export const target = (over: object = {}) => ({ host: 'web-1', container: 'shop-a', repo: '/code/shop', root: '/app', test: '', ...over })
 // Most tests read the Chinese words; the English ones say lang: 'en'.
 export const configText = (targets: object[], over: object = {}) => JSON.stringify({ lang: 'zh', isPaused: false, model: 'sonnet', targets, ...over })
@@ -119,6 +119,18 @@ export function world(on: On, o: Options = {}) {
   })
   on('fs.exists', (_$, e) => ({ value: files.has(e.path) }))
   on('fs.read', (_$, e) => ({ value: files.get(e.path) ?? '' }))
+  // 只列这一层：直接在这个目录下的是文件，更深的算一个子目录。
+  on('fs.list', (_$, e) => {
+    const at = `${e.path}/`
+    const names = [...files.keys()].filter(k => k.startsWith(at)).map(k => k.slice(at.length))
+    const dirs = new Set(names.filter(n => n.includes('/')).map(n => n.split('/')[0]!))
+    return { value: [...names.filter(n => !n.includes('/')).map(name => ({ name, kind: 'file' as const, size: files.get(at + name)!.length, mtimeMs: 0, isLink: false })), ...[...dirs].map(name => ({ name, kind: 'dir' as const, size: 0, mtimeMs: 0, isLink: false }))] }
+  })
+  on('fs.rename', (_$, e) => {
+    files.set(e.to, files.get(e.from)!)
+    files.delete(e.from)
+    return { value: undefined }
+  })
   on('fs.write', (_$, e) => {
     files.set(e.path, e.text)
     return { value: undefined }

@@ -8,8 +8,6 @@ Scout watches your Linux servers over SSH and, when a service throws an error, h
 
 中文说明：[README.zh-CN.md](README.zh-CN.md). The panel is in English by default; switch to Chinese in Settings or on the welcome page.
 
-> The plugin is named `aiops-watch`; the panel and the command are called Scout.
-
 ## What you need
 
 - macOS with Claude Code (the desktop app shows the panel; the terminal shows a text version).
@@ -19,7 +17,7 @@ Scout watches your Linux servers over SSH and, when a service throws an error, h
 ## Install
 
 ```
-/plugin install aiops-watch --marketplace leileiya1/scout
+/plugin install scout --marketplace leileiya1/scout
 ```
 
 Then open the panel with `/scout panel`, or it opens by itself in the desktop app.
@@ -62,7 +60,7 @@ Below the server cards, “Top containers” lists the 10 busiest running contai
 
 **Asking.** "Ask Claude" about a container's log, or ask a whole server a question ("why is it slow?"). For a server, Claude can only pick from twelve fixed read-only checks (top processes, memory, disk wait, ports, restarts, OOM kills, failed units and the like); you press to run them, see the results with secrets blanked out, and press again to send.
 
-**Less noise.** Notifications only for what needs you, at most every 10 minutes per thing, one notification for the same thing on several servers, and "recovered" when it mends. Before a planned restart or move, put a server under maintenance from its card for 30 minutes to 2 hours: no notifications, containers stopping are not errors, code errors are still fixed, and if it is still down when maintenance ends you are told. Each server's card also shows its history: CPU and memory over the last 6 hours, 24 hours or 7 days, one point every 5 minutes (CPU's mean, with its peak dashed), kept for 7 days in `~/.aiops-watch/metrics.json`. Times when Claude was closed or the Mac slept are left blank. Releases are blue lines and problems red ones (from Activity, which keeps three days), so you can see whether a spike came right after a release. Add a health check to a server from its card (an address such as `http://127.0.0.1:8080/health`) or with `/scout health web-1 http://127.0.0.1:8080/health name=api`: Scout asks it with `curl` on that server every 30 seconds, over the same ssh connection, so a port open only on the server works too. Two failures in a row (refused, timed out, 4xx/5xx) is "not answering", three answers over 2 seconds is "slow"; each is notified once, and so is the recovery. Only on a connected server, up to 10 each, http and https only; the server needs `curl`. Addresses and results stay in the panel and never go to Claude. The servers page lists which version of each container runs where, by its commit label or image tag, and an error says when it is only on one version. Mute a container from the Activity page, leave an error alone, and get a daily summary at 9 in the morning for what was not worth a notification.
+**Less noise.** Notifications only for what needs you, at most every 10 minutes per thing, one notification for the same thing on several servers, and "recovered" when it mends. Before a planned restart or move, put a server under maintenance from its card for 30 minutes to 2 hours: no notifications, containers stopping are not errors, code errors are still fixed, and if it is still down when maintenance ends you are told. Each server's card also shows its history: CPU and memory over the last 6 hours, 24 hours or 7 days, one point every 5 minutes (CPU's mean, with its peak dashed), kept for 7 days in `~/.scout/metrics.json`. Times when Claude was closed or the Mac slept are left blank. Releases are blue lines and problems red ones (from Activity, which keeps three days), so you can see whether a spike came right after a release. Add a health check to a server from its card (an address such as `http://127.0.0.1:8080/health`) or with `/scout health web-1 http://127.0.0.1:8080/health name=api`: Scout asks it with `curl` on that server every 30 seconds, over the same ssh connection, so a port open only on the server works too. Two failures in a row (refused, timed out, 4xx/5xx) is "not answering", three answers over 2 seconds is "slow"; each is notified once, and so is the recovery. Only on a connected server, up to 10 each, http and https only; the server needs `curl`. Addresses and results stay in the panel and never go to Claude. The servers page lists which version of each container runs where, by its commit label or image tag, and an error says when it is only on one version. Mute a container from the Activity page, leave an error alone, and get a daily summary at 9 in the morning for what was not worth a notification.
 
 A server's card can also watch certificates: enter a domain (with a port, or paste an https address), or run `/scout cert web-1 shop.example.com`. Scout reads the certificate from that server with an `openssl s_client` handshake, taking only the expiry date and the issuer and sending no request. It reads again every 6 hours, or after 10 minutes when it could not read. Each domain shows the days left, the date and the issuer: orange within two weeks, red within three days or once expired, and the server joins those that need a look. You are notified at 14 days, at 3 days and on expiry, once each; a stage said in the last three days is not said again after Claude restarts. A renewal goes on the timeline. Let's Encrypt renews at 30 days left, so 14 days left usually means renewal is broken. It reads the certificate that server itself presents, so for a domain behind a CDN that may be the CDN's. The server needs openssl. Domains stay in the panel and are never sent to Claude.
 
@@ -79,7 +77,7 @@ A server's card can also watch certificates: enter a domain (with a port, or pas
 | GitHub | The branch and the PR: Claude's explanation of the fix and the review, with `@` mentions defused. Commits use your git identity. |
 | Your servers | Read-only commands over your own SSH, plus `docker restart` when you press Restart. |
 
-Everything Scout keeps is in `~/.aiops-watch/`: `config.json` (settings), `state.json` (errors and read positions), `events.json` (the last three days), `audit.json` (the record), `disk.json` (disk history), `metrics.json` (CPU and memory history). Log text is never written to disk.
+Everything Scout keeps is in `~/.scout/`: `config.json` (settings), `state.json` (errors and read positions), `events.json` (the last three days), `audit.json` (the record), `disk.json` (disk history), `metrics.json` (CPU and memory history). Log text is never written to disk. Earlier versions kept them in `~/.aiops-watch/`; the first start of this one moves those files over.
 
 ## Commands
 
@@ -107,10 +105,10 @@ Merging, closing, undoing and restarting have no command: only a press in the pa
 ## Uninstall
 
 ```
-/plugin uninstall aiops-watch
+/plugin uninstall scout
 ```
 
-Your settings and records stay in `~/.aiops-watch/` until you delete that folder.
+Your settings and records stay in `~/.scout/` until you delete that folder.
 
 ## Development
 

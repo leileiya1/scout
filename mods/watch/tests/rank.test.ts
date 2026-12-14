@@ -7,7 +7,7 @@ import { begin, configText, HOME, NOW, world } from './world'
 
 setLang('zh')
 
-const pane = { surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch', props: { title: 'Scout', isFocused: false, bodyColumns: 100, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} } }
+const pane = { surface: 'desktop' as const, plugin: 'scout', component: 'Pane' as const, requestId: 'scout', props: { title: 'Scout', isFocused: false, bodyColumns: 100, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} } }
 const text = (of: string) => ({ type: 'Text' as const, text: new RegExp(of) })
 // 一次采样里的容器：“名字|状态|说明|镜像”，以及 docker stats 的“名字|CPU|内存”。
 const stats = (boxes: string[], use: string[]) => {

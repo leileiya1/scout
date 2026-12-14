@@ -8,7 +8,7 @@ setLang('zh')
 
 const MIN = 60_000
 const B = NOW / BUCKET_MS
-const pane = { surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch', props: { title: 'Scout', isFocused: false, bodyColumns: 100, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} } }
+const pane = { surface: 'desktop' as const, plugin: 'scout', component: 'Pane' as const, requestId: 'scout', props: { title: 'Scout', isFocused: false, bodyColumns: 100, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} } }
 const text = (of: string) => ({ type: 'Text' as const, text: new RegExp(of) })
 // 一次采样：busy/idle 是 CPU 计数器，free 是空闲内存（KiB，总共 8 GB）。
 const sample = (busy: number, idle: number, free = 4194304) => `=h cpu,${busy},0,0,${idle},0,0,0,0,0,0 4 8388608 ${free} 104857600 52428800\n=e\n`

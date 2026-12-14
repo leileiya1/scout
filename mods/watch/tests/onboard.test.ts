@@ -14,7 +14,7 @@ import { setLang } from '../hooks/i18n'
 setLang('zh')
 
 const pane = (columns = 68) => ({
-  surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch',
+  surface: 'desktop' as const, plugin: 'scout', component: 'Pane' as const, requestId: 'scout',
   props: { title: 'Scout', isFocused: false, bodyColumns: columns, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} },
 })
 const text = (of: string) => ({ type: 'Text' as const, text: new RegExp(of) })
@@ -217,4 +217,14 @@ test('an error can be left alone from its details, and taken up again', async ($
   await w.clock.advance(100)
   expect(w.state().incidents[0].isIgnored).toBe(false)
   await ui.unmount()
+})
+
+test('an earlier version kept its files in ~/.aiops-watch: the first start moves them to ~/.scout, once', async ($, on) => {
+  const config = configText([], { hosts: ['web-1'] })
+  const w = world(on, { files: { '/h/.aiops-watch/config.json': config, '/h/.aiops-watch/state.json': '{"incidents":[]}', '/h/.aiops-watch/repos/shop/README': 'x' } })
+  await $.session.start(begin)
+  await w.clock.advance(1000)
+  expect([w.files.get(`${HOME}/config.json`), w.files.has(`${HOME}/state.json`), w.files.has('/h/.aiops-watch/config.json')]).toEqual([config, true, false])
+  // 子目录留在原处（下载的仓库）；新目录有了设置，以后不再搬。
+  expect(w.files.has('/h/.aiops-watch/repos/shop/README')).toBe(true)
 })

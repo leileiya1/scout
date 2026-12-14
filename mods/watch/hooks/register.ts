@@ -31,7 +31,7 @@ import { allHosts, idOf, parseConfig, type Config } from './targets'
 import { setLang, t } from './i18n'
 import { changeSearch, clearSearch, runSearch, SEARCH_RANGES, SEARCH_STEP, searchOf, type SearchRange } from './search'
 
-const PANE = 'aiops-watch'
+const PANE = 'scout'
 const TICK_MS = 15_000
 const CLAIM_MS = 60_000
 
@@ -86,7 +86,7 @@ function save($: EngineInterface) {
     if (text === saved) return
     await writeText($, home, 'state.json', text)
     saved = text
-  }).catch(() => { problem = t('记录写不进 ~/.aiops-watch，请检查磁盘', 'Cannot write to ~/.aiops-watch; check the disk') })
+  }).catch(() => { problem = t('记录写不进 ~/.scout，请检查磁盘', 'Cannot write to ~/.scout; check the disk') })
   return saving
 }
 
@@ -124,7 +124,7 @@ const again = ($: EngineInterface, id: number) => againOf($, pressing($), id)
 // Bring the connections in line with the file, which any window may have changed.
 async function reconcile($: EngineInterface) {
   const next = parseConfig(await readText($, `${home}/config.json`))
-  problem = next ? '' : t('~/.aiops-watch/config.json 格式不对，已停止监听', '~/.aiops-watch/config.json is not valid; watching stopped')
+  problem = next ? '' : t('~/.scout/config.json 格式不对，已停止监听', '~/.scout/config.json is not valid; watching stopped')
   config = next
   setLang(next?.lang)
   const wanted = new Map(next && !next.isPaused ? allHosts(next).map(host => [host, { targets: next.targets.filter(t => t.host === host), checks: next.checks.filter(c => c.host === host), sites: next.certs.filter(c => c.host === host) }]) : [])
@@ -201,7 +201,7 @@ async function lead($: EngineInterface) {
         const now = await $.clock.now()
         const opened = openBook(await readText($, `${home}/state.json`), now)
         if (!opened) {
-          problem = t('~/.aiops-watch/state.json 读不懂，请移走它再重开 Claude', 'Cannot read ~/.aiops-watch/state.json; move it away and restart Claude')
+          problem = t('~/.scout/state.json 读不懂，请移走它再重开 Claude', 'Cannot read ~/.scout/state.json; move it away and restart Claude')
           break
         }
         book = opened
@@ -293,7 +293,7 @@ async function look($: EngineInterface): Promise<View> {
     now, isLeader, isClaiming: !isLeader && now - claimedAt < CLAIM_MS, turnedAt, tab: tab !== 'first' ? tab : g.yours.length + g.working.length > 0 ? 'todo' : 'servers', project, isWriting, areTestsShown, roster, busy, said, opened, openMachines, closedMachines, openStopped, folds, openBox, notes, logs: logsOf(openBox), search: searchOf(), rankBy, advice: adviceOf(openBox), restart: jobOf(openBox),
     pending: new Map([...pending].map(([id, p]) => [id, { kind: p.kind, left: Math.max(0, p.at - now) }])),
     diff: diffOf(b.incidents.find(i => i.id === opened)?.pr),
-    problem: problem || (c ? '' : t('~/.aiops-watch/config.json 格式不对', '~/.aiops-watch/config.json is not valid')),
+    problem: problem || (c ? '' : t('~/.scout/config.json 格式不对', '~/.scout/config.json is not valid')),
     isPaused: c?.isPaused ?? false,
     incidents: b.incidents, isQuiet: c?.isQuiet ?? false, autoMerge: c?.autoMerge ?? [], autoSince: c?.autoSince ?? {}, fixesPerHour: c?.fixesPerHour ?? 5, model: c?.model ?? 'sonnet',
     events: isLeader ? journal.events() : readEvents(await readText($, `${home}/events.json`), now),
@@ -347,16 +347,31 @@ async function offerPanel($: EngineInterface) {
   await $.ui.open({ id: PANE, title: 'Scout', ...(c && allHosts(c).length > 0 ? { placement: 'widget' as const } : {}) }).catch(() => $.ui.toast(t('Scout 面板没能打开，可输入 /scout panel', 'The Scout panel did not open; try /scout panel')))
 }
 
+/**
+ * 旧版本叫 aiops-watch，东西放在 ~/.aiops-watch。新目录还没有设置、旧目录有时，把旧目录最上层的文件（设置、记录、历史）搬过来，只做一次。
+ * 只搬文件：$.fs 搬不了目录。旧目录里的子目录（下载的仓库、修复用的工作区）留在原处，设置里记的路径照样指向它们。
+ * 几个窗口同时启动时，别的窗口已经搬走的文件这里会搬失败，跳过即可；搬了一半也不要紧，下次启动时新目录已有设置，不再搬。
+ */
+async function moveOld($: EngineInterface, old: string, to: string) {
+  if ((await $.fs.exists(`${to}/config.json`)) || !(await $.fs.exists(`${old}/config.json`))) return
+  const files = await $.fs.list(old).catch(() => [])
+  // config.json 最后搬：它在新目录出现就表示搬完了。
+  const order = [...files.filter(f => f.kind === 'file' && !f.isLink && f.name !== 'config.json'), ...files.filter(f => f.name === 'config.json')]
+  for (const f of order) await $.fs.rename(`${old}/${f.name}`, `${to}/${f.name}`).catch(() => undefined)
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     // The Claude that does a fix must not listen too.
-    if (await $.env.get('AIOPS_WATCH_CHILD')) return next(e)
-    home = (await $.env.get('AIOPS_WATCH_HOME')) ?? `${await $.env.get('HOME')}/.aiops-watch`
+    if (await $.env.get('SCOUT_CHILD')) return next(e)
+    const own = await $.env.get('SCOUT_HOME')
+    home = own ?? `${await $.env.get('HOME')}/.scout`
+    if (own === undefined) await moveOld($, `${await $.env.get('HOME')}/.aiops-watch`, home)
     setLang(parseConfig(await readText($, `${home}/config.json`))?.lang)
     await $.command.register({ name: 'scout', description: t('服务异常监听：add / remove / check / health / cert / pause / resume / retry / panel，留空看状态', 'Watch servers and fix their errors: add / remove / check / health / cert / pause / resume / retry / panel, or nothing for the status') })
     const started = await next(e)
     // A script's `claude -p` has nobody to show anything, and would be gone in the middle of a fix.
-    const isSeen = e.isInteractive || (await $.session.surfaces()).length > 0 || (await $.env.get('AIOPS_WATCH_HOME')) !== undefined
+    const isSeen = e.isInteractive || (await $.session.surfaces()).length > 0 || (await $.env.get('SCOUT_HOME')) !== undefined
     if (isSeen && (await $.fs.exists(`${home}/config.json`))) await begin($)
     // A reload finds the app attached already; a new session hears it below.
     if ((await $.session.surfaces()).includes('desktop')) await offerPanel($)

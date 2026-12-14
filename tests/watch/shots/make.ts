@@ -4,7 +4,7 @@ import { mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { chromium, type Page } from 'playwright-core@1.63.0'
 import { CSS, html, X } from './page'
-import { answered, at, base, cart, CART, cartDiff, machines, measureDocker, others, panel, type Stage } from './sample'
+import { answered, at, base, cart, CART, cartDiff, machines, measureDocker, others, panel, pastDay, type Stage } from './sample'
 import { setLang, t } from '../../../mods/watch/hooks/i18n'
 import { doing } from '../../../mods/watch/hooks/actions'
 import { scoutSvg } from '../../../mods/watch/hooks/art'
@@ -18,7 +18,7 @@ const browser = await chromium.launch()
 
 const shots = (now = at(14, 14)): Record<string, [View, number]> => ({
   fixes: [{ ...base(now), incidents: [cart('ready', now), ...others(now)], opened: CART, diff: cartDiff }, 131],
-  servers: [{ ...base(now), machines: machines(97), tab: 'servers', incidents: [cart('ready', now), ...others(now)], openMachines: new Set(['web-1']), probes: answered() }, 108],
+  servers: [{ ...base(now), ...pastDay(now), machines: machines(97), tab: 'servers', incidents: [cart('ready', now), ...others(now)], openMachines: new Set(['web-1']), probes: answered() }, 108],
 })
 async function still(page: Page, name: string, v: View, columns: number, dark: boolean) {
   const width = Math.round(columns * X)

@@ -1,5 +1,5 @@
 {
-  "name": "aiops-watch",
+  "name": "scout",
   "version": "0.4.0",
   "description": "Scout: watches your Linux servers over SSH and has Claude fix the errors it finds, with a test, a second review and a pull request you decide on. English and Chinese.",
   "author": {

@@ -11,7 +11,7 @@ setLang('zh')
 const CONFIG = `${HOME}/config.json`
 const MIN = 60_000
 const API = { host: 'web-1', name: 'api', url: 'http://127.0.0.1:8080/health' }
-const pane = { surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch', props: { title: 'Scout', isFocused: false, bodyColumns: 100, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} } }
+const pane = { surface: 'desktop' as const, plugin: 'scout', component: 'Pane' as const, requestId: 'scout', props: { title: 'Scout', isFocused: false, bodyColumns: 100, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} } }
 const text = (of: string) => ({ type: 'Text' as const, text: new RegExp(of) })
 // 一次探测的结果行：curl 退出码、状态码、秒数。
 const probe = (exit: number, code: string, seconds: string, name = 'api') => `=c ${name} ${exit} ${code} ${seconds}\n`

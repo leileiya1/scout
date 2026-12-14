@@ -11,7 +11,7 @@ setLang('zh')
 
 const B = NOW / BUCKET_MS
 const HOUR = 3_600_000
-const pane = { surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch', props: { title: 'Scout', isFocused: false, bodyColumns: 100, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} } }
+const pane = { surface: 'desktop' as const, plugin: 'scout', component: 'Pane' as const, requestId: 'scout', props: { title: 'Scout', isFocused: false, bodyColumns: 100, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} } }
 const text = (of: string) => ({ type: 'Text' as const, text: new RegExp(of) })
 
 test('a chart cut into strips is the same picture, each strip a window onto it', () => {

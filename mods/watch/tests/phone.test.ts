@@ -11,11 +11,11 @@ setLang('zh')
 
 const text = (of: string) => ({ type: 'Text' as const, text: new RegExp(of) })
 const pane = (surface: 'desktop' | 'mobile', bodyColumns = 68) => ({
-  surface, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch',
+  surface, plugin: 'scout', component: 'Pane' as const, requestId: 'scout',
   props: { title: 'Scout', isFocused: false, bodyColumns, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} },
 })
 const band = (surface: 'terminal' | 'mobile' = 'terminal') => ({
-  surface, plugin: 'aiops-watch', component: 'AbovePrompt' as const,
+  surface, plugin: 'scout', component: 'AbovePrompt' as const,
   props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 5, bodyColumns: 80, scroll: { offset: 0, bodyRows: 5 }, view: {} },
 })
 const iso = (at: number) => new Date(at).toISOString()
@@ -35,7 +35,7 @@ test('a row above the prompt in any session while something waits; it opens the 
   expect(await row.find(text('1 个等你处理'))).toBeDefined()
   expect(await row.find(text('1 个可以直接合并'))).toBeDefined()
   await row.press({ key: 'band-open' })
-  expect(w.opened).toContain('aiops-watch')
+  expect(w.opened).toContain('scout')
   await row.press({ key: 'band-later' })
   expect(await row.find({ key: 'band-open' })).toBeUndefined()
   await row.unmount()

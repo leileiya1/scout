@@ -8,7 +8,7 @@ from pathlib import Path
 
 here = Path(__file__).resolve().parent
 host, slug = sys.argv[1], sys.argv[2]
-home = Path.home() / ".aiops-watch"
+home = Path.home() / ".scout"
 repo = home / "demo" / "clinic"
 IMAGE = "python:3.12-slim"
 CONTAINERS = {"scn-app": ("serve", ""), "scn-oom": ("oom", ""), "scn-startup": ("startup", "--restart on-failure:2")}

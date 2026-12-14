@@ -12,7 +12,7 @@ const CONFIG = `${HOME}/config.json`
 const MIN = 60_000
 // 覆盖测试日志时间（10:00）的一段维护。
 const AROUND_LOGS = { from: Date.parse('2026-12-04T09:59:00Z'), until: Date.parse('2026-12-04T10:30:00Z') }
-const pane = { surface: 'desktop' as const, plugin: 'aiops-watch', component: 'Pane' as const, requestId: 'aiops-watch', props: { title: 'Scout', isFocused: false, bodyColumns: 100, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} } }
+const pane = { surface: 'desktop' as const, plugin: 'scout', component: 'Pane' as const, requestId: 'scout', props: { title: 'Scout', isFocused: false, bodyColumns: 100, placement: 'dock' as const, scroll: { offset: 0, bodyRows: 40 }, view: {} } }
 
 const listen = (on: On) => {
   const told: string[] = []

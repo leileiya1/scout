@@ -87,3 +87,23 @@ export const panel = (v: View, columns: number) => drawPanel(ui, 'Svg' as any, v
 // Its words are in the language of the moment, and it is asked again only after a while.
 let hours = 0
 export const measureDocker = () => readUse({ clock: { now: async () => ++hours * 60 * MIN }, ui: { invalidate() {} }, process: { run: async () => ({ exitCode: 0, stdout: 'Images|18.4GB|6.1GB (33%)\nContainers|310MB|0B (0%)\nLocal Volumes|9.7GB|0B (0%)\nBuild Cache|4.2GB|4.2GB\n' }) } } as any, 'web-1')
+
+// web-1 过去一天的 CPU 和内存（每 5 分钟一格，白天高夜里低），以及 14:02 那次重新部署之后 CPU 冲上去：和“Claude 的看法”里说的一致。
+export function pastDay(now: number): Pick<View, 'history' | 'events'> {
+  const BUCKET = 300_000
+  const end = Math.floor(now / BUCKET)
+  const from = end - 288
+  let seed = 7
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280
+  const cpu: number[] = [], peak: number[] = [], memory: number[] = []
+  for (let b = from; b < end; b++) {
+    const h = new Date(b * BUCKET).getHours() + new Date(b * BUCKET).getMinutes() / 60
+    const c = Math.min(100, 16 + 12 * Math.sin(((h - 8) / 24) * 2 * Math.PI) + rnd() * 6 + (b >= end - 2 ? 60 : 0))
+    cpu.push(Math.round(c)); peak.push(Math.round(Math.min(100, c + 8 + rnd() * 18))); memory.push(Math.round(52 + ((b - from) / 288) * 6 + rnd() * 2))
+  }
+  const deploy = (h: number, m: number, box: string) => ({ at: at(h, m), level: 'info', host: 'web-1', box, text: t('重新部署了', 'Redeployed'), incident: null, kind: 'redeployed' })
+  return {
+    history: { 'web-1': { from, cpu, peak, memory } },
+    events: [deploy(14, 2, 'shop-api'), { ...deploy(9, 40, 'shop-web') }, { ...deploy(9, 40, 'shop-web'), at: now - 20 * 3_600_000 }] as unknown as View['events'],
+  }
+}
