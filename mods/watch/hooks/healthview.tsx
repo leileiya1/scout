@@ -44,9 +44,8 @@ export function makeHealth(ui: Ui, Svg: Svg | undefined, v: Pick<View, 'notes'>,
     return (
       <Box flexDirection="column" rowGap="xs" width="100%">
         <Text dimColor size="caption" weight="semibold">{tr('健康检查', 'Health checks')}</Text>
-        {m.checks.length === 0 && <Text size="caption" dimColor>{tr('在服务器上每 30 秒请求一次这个地址：卡住、变慢、返回错误也能发现', 'Asks the address from the server every 30 s: catches a service that hangs, slows down or answers errors')}</Text>}
         {m.checks.map(c => Line(m, c))}
-        {m.checks.length < MOST_CHECKS && !isBusy(note) && <Input key={`health-url-${m.host}`} placeholder={tr('健康检查地址，例如 http://127.0.0.1:8080/health', 'Health check address, e.g. http://127.0.0.1:8080/health')} submitLabel={tr('添加', 'Add')} onSubmit={text => { if (text.trim()) void act.health(m.host, 'add', text) }} />}
+        {m.checks.length < MOST_CHECKS && !isBusy(note) && <Input key={`health-url-${m.host}`} placeholder="http://127.0.0.1:8080/health" submitLabel={tr('添加', 'Add')} onSubmit={text => { if (text.trim()) void act.health(m.host, 'add', text) }} />}
         {note && <Text size="caption" dimColor={isBusy(note)}>{note}</Text>}
       </Box>
     )

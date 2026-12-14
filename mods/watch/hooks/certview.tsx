@@ -39,9 +39,8 @@ export function makeCerts(ui: Ui, Svg: Svg | undefined, v: Pick<View, 'notes' | 
     return (
       <Box flexDirection="column" rowGap="xs" width="100%">
         <Text dimColor size="caption" weight="semibold">{tr('证书', 'Certificates')}</Text>
-        {m.certs.length === 0 && <Text size="caption" dimColor>{tr('从这台服务器读域名的 HTTPS 证书，剩 14 天和 3 天时提醒', 'Reads the HTTPS certificate of a domain from this server; you hear at 14 and 3 days left')}</Text>}
         {m.certs.map(c => Line(m, c))}
-        {m.certs.length < MOST_SITES && !isBusy(note) && <Input key={`cert-domain-${m.host}`} placeholder={tr('域名，例如 shop.example.com', 'A domain, e.g. shop.example.com')} submitLabel={tr('添加', 'Add')} onSubmit={text => { if (text.trim()) void act.cert(m.host, 'add', text) }} />}
+        {m.certs.length < MOST_SITES && !isBusy(note) && <Input key={`cert-domain-${m.host}`} placeholder="shop.example.com" submitLabel={tr('添加', 'Add')} onSubmit={text => { if (text.trim()) void act.cert(m.host, 'add', text) }} />}
         {note && <Text size="caption" dimColor={isBusy(note)}>{note}</Text>}
       </Box>
     )
