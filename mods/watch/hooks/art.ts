@@ -226,6 +226,19 @@ export function historySvg(values: readonly (number | null)[], top: readonly (nu
   return svg(width, height, grid + filled + peaks + ticks)
 }
 
+/**
+ * 把一张图横着切成 n 条：每条是同一张图换了 viewBox，并排拼起来和整张一模一样，但每条能单独接住指针（悬停看这一段的数）。
+ * 宽度按整像素切，余数给最后一条；图本身按 n 等分画的（柱、格）要让 width 是 n 的整数倍，切口才正好落在两段之间。
+ */
+export function sliceSvg(source: string, width: number, height: number, n: number): { source: string; width: number }[] {
+  const body = source.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')
+  const step = Math.floor(width / n)
+  return Array.from({ length: n }, (_, i) => {
+    const w = i === n - 1 ? width - step * (n - 1) : step
+    return { source: svg(w, height, body, `${step * i} 0 ${w} ${height}`), width: w }
+  })
+}
+
 const BLOCKS = '▁▂▃▄▅▆▇█'
 export const blocks = (values: readonly number[]) => values.slice(-12).map(v => BLOCKS[Math.min(7, Math.floor(v / 12.5))]!).join('')
 

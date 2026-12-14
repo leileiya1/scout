@@ -2,7 +2,7 @@
 // 台数多时整页换成 roster.tsx 的列表；这里的单台卡片同时用作列表里的详情。
 import type { ElementTable, RenderElement } from 'claude-code'
 import { barSvg, blocks, chipSvg, countdownSvg, columnsSvg, dialSvg, dottedSvg, driveSvg, heat, HUES, lineSvg, PAINT, ROOM, spinnerSvg, tileOf, tileSvg, type Line } from './art'
-import { KEEP, type Container, type Stats } from './metrics'
+import { KEEP, SAMPLE_SECONDS, type Container, type Stats } from './metrics'
 import type { Advice, Box as Sent } from './ask'
 import { ICON_COLOR, makeIcons } from './icons'
 import { INSET, LIT, ROW, SURFACE } from './look'
@@ -19,6 +19,7 @@ import { makeCerts } from './certview'
 import { makeHistory } from './historyview'
 import { makeSearch } from './searchview'
 import { makeRank } from './rankview'
+import { makeStrips } from './strips'
 
 type Ui = ElementTable
 type Svg = ElementTable<'desktop'>['Svg']
@@ -39,6 +40,7 @@ function paint(m: Machine, isWorried: boolean): [string, 'success' | 'error' | '
 export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number, act: Act) {
   const { Box, Text, Button, Input } = ui
   const { IconButton, Mark, Disclosure, Chip } = makeIcons(ui, Svg)
+  const Strips = Svg && makeStrips(ui, Svg)
   const Health = makeHealth(ui, Svg, v, act)
   const Certs = makeCerts(ui, Svg, v, act)
   const History = makeHistory(ui, Svg, v, columns, act)
@@ -59,6 +61,15 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
       <Text color="#f5f5f7" size="caption" tabular wrap="truncate-end">{says}</Text>
     </Box>
   )
+  // CPU 小柱子上每根的气泡：“12% · 45 秒前”。柱子从右往左是越来越早的采样，15 秒一根。
+  const ago = (seconds: number) => (seconds === 0 ? tr('刚刚', 'now') : seconds < 60 ? tr(`${seconds} 秒前`, `${seconds} s ago`) : tr(`${Math.floor(seconds / 60)} 分钟前`, `${Math.floor(seconds / 60)} min ago`))
+  const columnTips = (trend: readonly number[]) => {
+    const shown = trend.slice(-KEEP)
+    return Array.from({ length: KEEP }, (_, n) => {
+      const at = n - (KEEP - shown.length)
+      return at < 0 ? null : [`${percent(shown[at]!)} · ${ago((shown.length - 1 - at) * SAMPLE_SECONDS)}`]
+    })
+  }
   const recent = (trend: readonly number[]) => tr(`最近最高 ${percent(Math.max(0, ...trend))}，平均 ${percent(trend.reduce((a, b) => a + b, 0) / Math.max(1, trend.length))}`, `lately at most ${percent(Math.max(0, ...trend))}, on average ${percent(trend.reduce((a, b) => a + b, 0) / Math.max(1, trend.length))}`)
 
   // --- a server's measures: three alike, so they line up whatever they show ---
@@ -75,9 +86,12 @@ export function makeFleet(ui: Ui, Svg: Svg | undefined, v: View, columns: number
           <Box flexGrow={1} width={0} minWidth={0}><Text dimColor size="footnote">{label}</Text></Box>
           <Text weight="semibold" tabular color={value !== null && value >= 90 ? 'error' : value !== null && value >= 75 ? 'warning' : undefined}>{percent(value)}</Text>
         </Box>
-        {Svg
-          ? <Svg source={draw[line]()} width={width} height={height} alt={`${label} ${percent(value)}`} />
-          : <Text>{blocks(trend)}</Text>}
+        {Svg && Strips && line === 'cpu'
+          // 宽度取 KEEP 的整数倍，每根柱子正好一条悬停区。
+          ? Strips({ scopeOf: n => `${scope}-${n}`, source: columnsSvg(trend, KEEP, Math.floor(width / KEEP) * KEEP, height, color), width: Math.floor(width / KEEP) * KEEP, height, tips: columnTips(trend), place: { top: -1.9 }, side: 'left', tipWidth: 14, alt: `${label} ${percent(value)}` })
+          : Svg
+            ? <Svg source={draw[line]()} width={width} height={height} alt={`${label} ${percent(value)}`} />
+            : <Text>{blocks(trend)}</Text>}
         <Text dimColor size="caption" tabular wrap="truncate-end">{detail}</Text>
         {more?.says && <Text size="caption" dimColor={!more.color} color={more.color} wrap="truncate-end">{more.says}</Text>}
       </Box>
