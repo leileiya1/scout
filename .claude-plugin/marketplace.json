@@ -7,7 +7,7 @@
   "plugins": [
     {
       "name": "scout",
-      "source": "./",
+      "source": "./mods/watch",
       "description": "Scout: watches your Linux servers over SSH and has Claude fix the errors it finds, with a test, a second review and a pull request you decide on."
     }
   ]

@@ -24,7 +24,7 @@ English: [README.md](README.md)
 
 ## 使用
 
-安装：`/plugin install scout --marketplace leileiya1/scout`，以后新开的 Claude 会话都会加载。只想临时试用：`claude --plugin-dir <本仓库>`。
+安装：`/plugin install scout --marketplace leileiya1/scout`，以后新开的 Claude 会话都会加载。只想临时试用：`claude --plugin-dir <本仓库>/mods/watch`。
 
 第一次打开面板是一页介绍，下面直接列出你的服务器，点“连接”就开始；以后可以在设置里点“看看”再看一次。面板里的时间，一小时内写成“刚刚”“N 分钟前”。
 

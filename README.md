@@ -6,6 +6,12 @@ Scout watches your Linux servers over SSH from a panel in Claude, and when a ser
 
 ![An error appears on two servers, Claude fixes it, the fix is checked, you press Merge, and Scout watches the release](mods/watch/docs/demo.gif)
 
-How to install it, what it needs, and what it keeps and never sends to Claude: [mods/watch/README.md](mods/watch/README.md).
+Install it in Claude Code:
+
+```
+/plugin install scout --marketplace leileiya1/scout
+```
+
+What it needs, how to start, and what it keeps and never sends to Claude: [mods/watch/README.md](mods/watch/README.md).
 
 <sub>The research behind it (the read-only ops Mod's milestones and its security baseline) is kept in [docs/](docs/README.md).</sub>
