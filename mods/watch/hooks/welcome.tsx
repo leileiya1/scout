@@ -1,16 +1,14 @@
 // What a person meets first: what Scout is in three lines, and their own servers to start with, one press each.
 import type { ElementTable, RenderElement } from 'claude-code'
-import { tileSvg, type Tile } from './art'
+import { PAINT, radar, tileSvg, type Tile } from './art'
 import { INSET } from './look'
 import { langOf, t, type Lang } from './i18n'
 
 type Ui = ElementTable
 type Svg = ElementTable<'desktop'>['Svg']
 
-// The mark drawn as it appears: the three arcs one after another, then still.
-const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" width="76" height="76" viewBox="0 0 76 76"><style>@media (prefers-reduced-motion:no-preference){@keyframes a{from{stroke-dashoffset:100}}.a{animation:a .7s cubic-bezier(.2,.8,.2,1) both}.b{animation-delay:.15s}.c{animation-delay:.3s}}</style>`
-  + [['a', 'M44.700 9.300A30 30 0 0 1 67 50.100'], ['a b', 'M61.200 59.600A30 30 0 0 1 14.800 59.600'], ['a c', 'M9 50.100A30 30 0 0 1 31.300 9.300']]
-    .map(([c, d]) => `<path class="${c}" d="${d}" fill="none" stroke="#34b35f" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="100"/>`).join('') + '</svg>'
+// 欢迎页的标志：扫描线转一整圈后停在原位，左下的亮点随后亮起。要求减少动效时直接是静止的样子。
+const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" width="76" height="76" viewBox="0 0 24 24"><style>@media (prefers-reduced-motion:no-preference){@keyframes s{from{transform:rotate(-360deg)}}.s{transform-origin:12px 12px;animation:s 1.1s cubic-bezier(.2,.8,.2,1) both}@keyframes b{0%,60%{opacity:0}}circle:last-of-type{animation:b 1.4s ease-out both}}</style>${radar(PAINT.ok, 's')}</svg>`
 
 const points = (): readonly [Tile, string, string][] => [
   ['server', t('看着每台服务器', 'Watches every server'), t('CPU、内存、磁盘和每个容器，出问题第一时间告诉你', 'CPU, memory, disk and every container; you hear of trouble first')],

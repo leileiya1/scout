@@ -33,13 +33,21 @@ export function ringSvg(parts: readonly Part[], size: number): string {
   return svg(size, size, (parts.includes('now') ? moving(`@keyframes w{50%{opacity:.3}}.w{${endless('w', 1.6, 'ease-in-out')}}`) : '') + arcs(parts, size / 2, (size - w) / 2 - 0.5, w))
 }
 
-// The mark of the whole thing. What is wrong is a dot on its corner, as on an app's icon.
+/**
+ * Scout 的标志：雷达。外圈、淡淡的内圈、一扇扫过的区域和扫描线，左下一个亮点。画在 24×24 里，按需缩放。
+ * `sweep`：给扫描线和扇区加的 class，欢迎页用它让扫描线转一圈再停下；其他地方不动。
+ */
+export const radar = (color: string, sweep = '') => `<circle cx="12" cy="12" r="9.6" fill="none" stroke="${color}" stroke-width="2.2"/>`
+  + `<circle cx="12" cy="12" r="5" fill="none" stroke="${color}" stroke-width="1.5" opacity=".4"/>`
+  + `<g${sweep ? ` class="${sweep}"` : ''}><path d="M12 12V2.4A9.6 9.6 0 0 1 20.3 7.2Z" fill="${color}" opacity=".3"/><path d="M12 12 20.3 7.2" stroke="${color}" stroke-width="2.2" stroke-linecap="round"/></g>`
+  + `<circle cx="8" cy="15.6" r="1.8" fill="${color}"/>`
+
+// The mark of the whole thing, green while something is connected and grey when nothing is.
+// What is wrong is a dot on its lower right corner, as on an app's icon; the corner is cut out so the dot reads on any background.
 export function scoutSvg(isOn: boolean, alarm: 'no' | 'warn' | null, size: number): string {
-  const [w, r] = [size * 0.135, size * 0.17]
-  const at = size - r * 2.1
-  const ring = arcs(isOn ? ['ok', 'ok', 'ok'] : ['none', 'none', 'none'], size / 2, (size - w) / 2 - 2, w)
-  if (!alarm) return svg(size, size, ring)
-  return svg(size, size, `${notch(size, at + r, r * 1.1, r * 1.5)}<g mask="url(#n)">${ring}</g>${pulsing(at + r, r * 1.1, r, PAINT[alarm])}`)
+  const mark = isOn ? radar(PAINT.ok) : `<g opacity=".55">${radar('#8e8e93')}</g>`
+  if (!alarm) return svg(size, size, mark, '0 0 24 24')
+  return svg(size, size, `${notch(24, 19.5, 19.5, 5)}<g mask="url(#n)">${mark}</g>${pulsing(19.5, 19.5, 3.4, PAINT[alarm])}`, '0 0 24 24')
 }
 
 export const spinnerSvg = (size: number) => svg(size, size, `${moving(`@keyframes s{to{transform:rotate(360deg)}}.s{transform-origin:center;${endless('s', 0.9, 'linear')}}`)}<circle cx="8" cy="8" r="6" fill="none" stroke="${TRACK}" stroke-width="2"/><path class="s" d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="${PAINT.now}" stroke-width="2" stroke-linecap="round"/>`, '0 0 16 16')
